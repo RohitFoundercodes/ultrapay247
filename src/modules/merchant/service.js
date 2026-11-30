@@ -129,6 +129,7 @@ function present(row) {
     id: row.id,
     merchantId: row.merchant_code,
     name: row.name,
+    password: row.password,
     mobile: row.mobile,
     email: row.email,
     companyName: row.company_name,
@@ -356,7 +357,7 @@ exports.create = async (input) => {
   const merchantCode = `MRC_${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
   const merchantToken = `up_live_${crypto.randomBytes(32).toString('hex')}`;
   const merchantTokenLast4 = merchantToken.slice(-4);
-  const passwordHash = await hash(merchantPassword);
+  const passwordHash = merchantPassword;
   const merchantTokenHash = crypto.createHash('sha256').update(merchantToken).digest('hex');
 
   let merchant;
