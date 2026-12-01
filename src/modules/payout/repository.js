@@ -15,7 +15,7 @@ function escaped(value) {
   return value.replace(/[!%_]/g, '!$&');
 }
 
-function buildWhere(filters) {
+function buildWhere(filters, pendingOnly = false) {
   const conditions = [];
   const values = [];
 
@@ -43,6 +43,8 @@ function buildWhere(filters) {
   if (filters.status) {
     conditions.push('p.status=?');
     values.push(filters.status);
+  } else if (pendingOnly) {
+    conditions.push("p.status IN ('pending', 'processing')");
   }
   if (filters.settlement) {
     conditions.push('p.settlement_status=?');
@@ -166,6 +168,29 @@ exports.list = async (filters) => {
   return { rows: rows[0], total: Number(countRows[0][0].total) };
 };
 
+exports.listPending = async (filters) => {
+  const { where, values } = buildWhere(filters, true);
+  const [countRows, rows] = await Promise.all([
+    db.query(
+      `SELECT COUNT(*) AS total
+       FROM payout_transactions p
+       LEFT JOIN merchant_details d ON d.merchant_id=p.merchant_id
+       ${where}`,
+      values
+    ),
+    db.query(
+      `SELECT ${selectColumns}
+       FROM payout_transactions p
+       LEFT JOIN merchant_details d ON d.merchant_id=p.merchant_id
+       ${where}
+       ORDER BY p.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...values, filters.limit, filters.offset]
+    )
+  ]);
+  return { rows: rows[0], total: Number(countRows[0][0].total) };
+};
+
 exports.getById = async (id) => {
   const [rows] = await db.query(
     `SELECT ${selectColumns}
@@ -198,6 +223,22 @@ exports.stats = async (filters) => {
       COALESCE(SUM(CASE WHEN p.status='failed' THEN p.amount ELSE 0 END), 0) AS failed_payout,
       COALESCE(SUM(p.commission_amount), 0) AS total_commission,
       COALESCE(SUM(CASE WHEN DATE(p.created_at)=CURDATE() THEN p.amount ELSE 0 END), 0) AS today_payout
+     FROM payout_transactions p
+     LEFT JOIN merchant_details d ON d.merchant_id=p.merchant_id
+     ${where}`,
+    values
+  );
+  return rows[0];
+};
+
+exports.pendingStats = async (filters) => {
+  const { where, values } = buildWhere(filters);
+  const [rows] = await db.query(
+    `SELECT
+      COALESCE(SUM(CASE WHEN p.status='pending' THEN p.amount ELSE 0 END), 0) AS pending_payout,
+      COALESCE(SUM(CASE WHEN p.status='processing' THEN p.amount ELSE 0 END), 0) AS in_process_payout,
+      COALESCE(SUM(CASE WHEN p.status='failed' THEN p.amount ELSE 0 END), 0) AS failed_payout,
+      COALESCE(SUM(CASE WHEN p.status='failed' THEN p.amount ELSE 0 END), 0) AS retry_available_payout
      FROM payout_transactions p
      LEFT JOIN merchant_details d ON d.merchant_id=p.merchant_id
      ${where}`,

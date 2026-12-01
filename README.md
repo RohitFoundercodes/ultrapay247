@@ -1194,6 +1194,13 @@ return HTTP `404`.
 Admin payout endpoints support:
 
 - `GET /api/admin/payout/stats` for total, today, successful payout, and commission summaries.
+- `GET /api/admin/payout/pending` for the pending payout view, including summary
+  amounts, transactions, applied filters, and pagination in one response.
+  Transactions are limited to `pending` and `processing`; an optional `status`
+  filter accepts either value. Summary amounts include pending, in-process,
+  failed, and retry-available amounts. Retry available currently counts all
+  failed payouts. It supports `search`, `merchantId`, `provider`, `status`,
+  `settlement`, `from`, `to`, `page`, and `limit` filters.
 - `GET /api/admin/payout/transactions` with `search`, `merchantId`, `provider`,
   `status`, `settlement`, `from`, `to`, `page`, and `limit` filters.
 - `GET /api/admin/payout/transactions/:id` for transaction details.

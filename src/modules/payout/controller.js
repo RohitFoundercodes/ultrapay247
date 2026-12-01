@@ -32,6 +32,14 @@ exports.list = async (req, res, next) => {
   }
 };
 
+exports.listPending = async (req, res, next) => {
+  try {
+    res.json(await service.listPending(req.query));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.getById = async (req, res, next) => {
   try {
     res.json(await service.getById(req.params.id));
