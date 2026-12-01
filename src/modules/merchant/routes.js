@@ -8,6 +8,7 @@ router.post('/:merchantId/ledger', controller.createLedgerEntry);
 router.post('/:merchantId/token/reset', controller.resetToken);
 router.patch('/:merchantId/status', controller.updateStatus);
 router.patch('/:merchantId/details', controller.updateDetails);
+router.post('/:merchantId/login', controller.loginAsMerchant);
 router.patch('/:merchantId', controller.update);
 router.get('/:merchantId', controller.getByCode);
 

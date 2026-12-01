@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const repository = require('./repository');
 const { hash } = require('../../utils/hash');
 const { encrypt, decrypt } = require('../../utils/encryption');
+const { generate } = require('../../utils/jwt');
 const { toKolkataIso } = require('../../utils/time');
 const merchantPanelUrl = process.env.MERCHANT_PANEL_URL || 'https://ultra-pay247-merchant.vercel.app';
 
@@ -169,6 +170,7 @@ function presentFullProfile(row) {
     ...present(row),
     payinHistory: Boolean(row.payin_history),
     payoutHistory: Boolean(row.payout_history),
+    panelUrl: merchantPanelUrl,
     bankName: row.bank_name || null,
     ifsc: row.ifsc || null,
     accountNumber: row.account_number_encrypted
@@ -481,6 +483,38 @@ exports.getByCode = async (merchantCode) => {
   }
 
   return presentFullProfile(row);
+};
+
+exports.loginAsMerchant = async (merchantCode) => {
+  const merchant = await repository.getByCode(merchantCode);
+  if (!merchant) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  if (merchant.status !== 'active') {
+    const error = new Error('Cannot log in as an inactive merchant');
+    error.status = 403;
+    throw error;
+  }
+
+  return {
+    token: generate({ id: merchant.id, role: 'merchant' }),
+    tokenType: 'Bearer',
+    expiresIn: '7d',
+    panelUrl: merchantPanelUrl,
+    merchant: {
+      id: merchant.id,
+      merchantId: merchant.merchant_code,
+      name: merchant.name,
+      email: merchant.email,
+      mobile: merchant.mobile || null,
+      companyName: merchant.company_name || null,
+      status: merchant.status,
+      payinEnabled: Boolean(merchant.payin_enabled),
+      payoutEnabled: Boolean(merchant.payout_enabled)
+    }
+  };
 };
 
 exports.getProfileById = async (merchantId) => {
