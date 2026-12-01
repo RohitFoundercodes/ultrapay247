@@ -38,7 +38,7 @@ exports.register = async(data)=>{
     error.status = 400;
     throw error;
   }
-  data.password = await hash(data.password);
+  data.password = data.password;
   const user = await repo.create(data);
   return {token:generate({id:user.id, role:'merchant'})};
 };
@@ -58,8 +58,7 @@ exports.login = async(data)=>{
     error.status = 401;
     throw error;
   }
-  const ok = await compare(data.password,user.password);
-  if(!ok) {
+   if(data.password!=user.password) {
     const error = new Error('Invalid credentials');
     error.status = 401;
     throw error;
