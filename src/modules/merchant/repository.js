@@ -99,7 +99,7 @@ exports.getAll = async ({ search, status, payinEnabled, payoutEnabled, limit, of
       values
     ),
     db.query(
-      `SELECT m.id, d.merchant_code, m.name, m.email, d.mobile, d.company_name,
+      `SELECT m.id, d.merchant_code,m.password, m.name, m.email, d.mobile, d.company_name,
         m.status, d.payin_enabled, d.payout_enabled, d.payin_commission,
         d.payout_commission, d.payin_daily_limit, d.payin_min_amount,
         d.payin_max_amount, d.payout_daily_limit, d.payout_min_amount,
@@ -142,7 +142,7 @@ exports.getAll = async ({ search, status, payinEnabled, payoutEnabled, limit, of
 
 exports.getByCode = async (merchantCode) => {
   const [rows] = await db.query(
-    `SELECT m.id, d.merchant_code, m.name, m.email, d.mobile, d.company_name,
+    `SELECT m.id, d.merchant_code,m.password, m.name, m.email, d.mobile, d.company_name,
       m.status, d.bank_name, d.ifsc, d.account_number_encrypted,
       d.aadhaar_encrypted, d.pan_encrypted, d.gstin, d.payin_enabled,
       d.payout_enabled, d.payin_commission, d.payout_commission,
@@ -169,7 +169,7 @@ exports.getByCode = async (merchantCode) => {
 
 exports.getProfileById = async (merchantId) => {
   const [rows] = await db.query(
-    `SELECT m.id, d.merchant_code, m.name, m.email, d.mobile, d.company_name,
+    `SELECT m.id, d.merchant_code,m.password, m.name, m.email, d.mobile, d.company_name,
       m.status, d.bank_name, d.ifsc, d.account_number_encrypted,
       d.aadhaar_encrypted, d.pan_encrypted, d.gstin, d.payin_enabled,
       d.payout_enabled, d.payin_commission, d.payout_commission,
