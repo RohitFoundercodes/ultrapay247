@@ -3,6 +3,7 @@ const repository = require('./repository');
 const { hash } = require('../../utils/hash');
 const { encrypt, decrypt } = require('../../utils/encryption');
 const { toKolkataIso } = require('../../utils/time');
+const merchantPanelUrl = process.env.MERCHANT_PANEL_URL || 'https://ultra-pay247-merchant.vercel.app';
 
 function invalid(message) {
   const error = new Error(message);
@@ -165,6 +166,8 @@ function present(row) {
 function presentFullProfile(row) {
   return {
     ...present(row),
+    payinHistory: Boolean(row.payin_history),
+    payoutHistory: Boolean(row.payout_history),
     bankName: row.bank_name || null,
     ifsc: row.ifsc || null,
     accountNumber: row.account_number_encrypted
@@ -447,7 +450,10 @@ exports.getAll = async (query) => {
   const { rows, total } = await repository.getAll(options);
   const totalPages = Math.ceil(total / options.limit);
   return {
-    merchants: rows.map(present),
+    merchants: rows.map(row => ({
+      ...present(row),
+      panelUrl: merchantPanelUrl
+    })),
     pagination: {
       page: options.page,
       limit: options.limit,

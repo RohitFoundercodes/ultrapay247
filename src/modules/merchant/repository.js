@@ -156,7 +156,9 @@ exports.getByCode = async (merchantCode) => {
         WHEN l.entry_type='debit' THEN -l.amount ELSE 0 END), 0)
        FROM merchant_wallet_ledger l WHERE l.merchant_id=m.id) AS wallet_balance,
       (SELECT COALESCE(SUM(l.commission_amount), 0)
-       FROM merchant_wallet_ledger l WHERE l.merchant_id=m.id) AS total_commission
+       FROM merchant_wallet_ledger l WHERE l.merchant_id=m.id) AS total_commission,
+      EXISTS (SELECT 1 FROM payments p WHERE p.merchant_id=m.id) AS payin_history,
+      EXISTS (SELECT 1 FROM payout_transactions pt WHERE pt.merchant_id=m.id) AS payout_history
      FROM merchants m
      JOIN merchant_details d ON d.merchant_id=m.id
      WHERE d.merchant_code=?`,
@@ -181,7 +183,9 @@ exports.getProfileById = async (merchantId) => {
         WHEN l.entry_type='debit' THEN -l.amount ELSE 0 END), 0)
        FROM merchant_wallet_ledger l WHERE l.merchant_id=m.id) AS wallet_balance,
       (SELECT COALESCE(SUM(l.commission_amount), 0)
-       FROM merchant_wallet_ledger l WHERE l.merchant_id=m.id) AS total_commission
+       FROM merchant_wallet_ledger l WHERE l.merchant_id=m.id) AS total_commission,
+      EXISTS (SELECT 1 FROM payments p WHERE p.merchant_id=m.id) AS payin_history,
+      EXISTS (SELECT 1 FROM payout_transactions pt WHERE pt.merchant_id=m.id) AS payout_history
      FROM merchants m
      LEFT JOIN merchant_details d ON d.merchant_id=m.id
      WHERE m.id=?`,

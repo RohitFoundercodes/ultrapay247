@@ -514,6 +514,11 @@ The list supports pagination and filters: `page` (default `1`), `limit` (default
 `20`, maximum `100`), `search` (matches merchant ID, name, email, mobile, and
 company name), `status` (`active`, `inactive`, or `suspended`),
 `payinEnabled` (`true` or `false`), and `payoutEnabled` (`true` or `false`).
+Each merchant record includes `panelUrl`, configured with the
+`MERCHANT_PANEL_URL` environment variable or defaulting to
+`https://ultra-pay247-merchant.vercel.app`. Passwords are bcrypt-hashed and are
+never returned by the list endpoint; a generated temporary password is returned
+only once in the create response when no password was supplied.
 For example:
 
 ```http
