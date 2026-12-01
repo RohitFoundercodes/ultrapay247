@@ -6,6 +6,7 @@ const { toKolkataIso } = require('../../utils/time');
 
 const maxPageSize = 100;
 const paymentStatuses = new Set(['pending', 'succeeded', 'failed']);
+const pendingPageStatuses = new Set(['pending', 'processing']);
 const settlementStatuses = new Set(['pending', 'settled', 'failed']);
 
 function invalid(message, status = 400) {
@@ -63,7 +64,7 @@ function queryString(query, key) {
   return value.trim();
 }
 
-function filtersFrom(query) {
+function filtersFrom(query, validStatuses = paymentStatuses) {
   objectInput(query, 'Payout filters');
   const search = queryString(query, 'search');
   const merchantId = queryString(query, 'merchantId');
@@ -76,7 +77,7 @@ function filtersFrom(query) {
   if (search && search.length > 100) invalid('Search must be at most 100 characters');
   if (merchantId && merchantId.length > 40) invalid('Merchant ID must be at most 40 characters');
   if (provider && provider.length > 100) invalid('Provider must be at most 100 characters');
-  if (status && !paymentStatuses.has(status)) invalid('Invalid payout status');
+  if (status && !validStatuses.has(status)) invalid('Invalid payout status');
   if (settlement && !settlementStatuses.has(settlement)) invalid('Invalid settlement status');
   if (from && to && from > to) invalid('From date cannot be after to date');
 
@@ -132,10 +133,44 @@ function presentStats(row) {
   };
 }
 
+function presentPendingStats(row) {
+  return {
+    pendingPayout: Number(row.pending_payout || 0),
+    inProcessPayout: Number(row.in_process_payout || 0),
+    failedPayout: Number(row.failed_payout || 0),
+    retryAvailablePayout: Number(row.retry_available_payout || 0)
+  };
+}
+
 function presentList(result, stats, filters) {
   const totalPages = Math.ceil(result.total / filters.limit);
   return {
     stats: presentStats(stats),
+    transactions: result.rows.map(present),
+    pagination: {
+      page: filters.page,
+      limit: filters.limit,
+      total: result.total,
+      totalPages,
+      hasNextPage: filters.page < totalPages,
+      hasPreviousPage: filters.page > 1 && result.total > 0
+    },
+    filters: {
+      search: filters.search || null,
+      merchantId: filters.merchantId || null,
+      provider: filters.provider || null,
+      status: filters.status || null,
+      settlement: filters.settlement || null,
+      from: filters.from || null,
+      to: filters.to || null
+    }
+  };
+}
+
+function presentPendingList(result, stats, filters) {
+  const totalPages = Math.ceil(result.total / filters.limit);
+  return {
+    stats: presentPendingStats(stats),
     transactions: result.rows.map(present),
     pagination: {
       page: filters.page,
@@ -281,6 +316,16 @@ exports.list = async (query) => {
     repository.stats(filters)
   ]);
   return presentList(result, stats, filters);
+};
+
+exports.listPending = async (query) => {
+  const filters = filtersFrom(query, pendingPageStatuses);
+  const statsFilters = { ...filters, status: undefined };
+  const [result, stats] = await Promise.all([
+    repository.listPending(filters),
+    repository.pendingStats(statsFilters)
+  ]);
+  return presentPendingList(result, stats, filters);
 };
 
 exports.getById = async (idValue) => {
