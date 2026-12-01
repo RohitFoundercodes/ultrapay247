@@ -24,6 +24,14 @@ exports.getByCode = async (req, res, next) => {
   }
 };
 
+exports.loginAsMerchant = async (req, res, next) => {
+  try {
+    res.json(await service.loginAsMerchant(req.params.merchantId));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.update = async (req, res, next) => {
   try {
     res.json(await service.updateByCode(req.params.merchantId, req.body));
