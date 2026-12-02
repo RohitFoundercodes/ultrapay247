@@ -3,6 +3,6 @@ const controller = require('../user/controller');
 const merchantAuth = require('../../middlewares/merchant-auth');
 const requireMerchantJwt = require('../../middlewares/require-merchant-jwt');
 
-router.patch('/webhook', requireMerchantJwt, merchantAuth, controller.updateWebhookUrl);
+router.patch('/webhook', requireMerchantJwt, merchantAuth, controller.updateWebhookConfig);
 
 module.exports = router;

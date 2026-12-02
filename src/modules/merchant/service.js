@@ -667,6 +667,70 @@ exports.updateWebhookUrl = async (merchantId, input) => {
   return { webhookUrl: value };
 };
 
+exports.updateWebhookConfig = async (merchantId, input) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    invalid('A webhook configuration object is required');
+  }
+  for (const field of Object.keys(input)) {
+    if (!['url', 'enabled', 'signingSecret'].includes(field)) {
+      invalid(`Field ${field} cannot be updated`);
+    }
+  }
+  if (!Object.prototype.hasOwnProperty.call(input, 'url')) {
+    invalid('A webhook URL is required');
+  }
+  if (typeof input.enabled !== 'boolean') {
+    invalid('Webhook enabled must be true or false');
+  }
+
+  const url = webhookUrl(input.url);
+  if (input.enabled && !url) invalid('A webhook URL is required when webhooks are enabled');
+
+  let secretForResponse = null;
+  let signingSecretEncrypted;
+  let secretMode = 'keep';
+  if (Object.prototype.hasOwnProperty.call(input, 'signingSecret')) {
+    const secret = input.signingSecret;
+    if (secret === null || (typeof secret === 'string' && !secret.trim())) {
+      if (input.enabled) invalid('A signing secret is required when webhooks are enabled');
+      secretMode = 'clear';
+    } else {
+      if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32 ||
+          Buffer.byteLength(secret, 'utf8') > 256) {
+        invalid('Signing secret must be between 32 and 256 UTF-8 bytes');
+      }
+      secretForResponse = secret;
+      signingSecretEncrypted = encrypt(secret);
+      secretMode = 'replace';
+    }
+  } else if (input.enabled) {
+    secretForResponse = crypto.randomBytes(32).toString('hex');
+    signingSecretEncrypted = encrypt(secretForResponse);
+    secretMode = 'if_missing';
+  }
+
+  const config = await repository.updateWebhookConfigById(merchantId, {
+    url,
+    enabled: input.enabled,
+    signingSecretEncrypted,
+    secretMode
+  });
+  if (!config) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+
+  return {
+    url: config.webhook_url || null,
+    enabled: Boolean(config.webhook_enabled),
+    signingSecretConfigured: Boolean(config.webhook_signing_secret_encrypted),
+    signingSecret: secretMode === 'replace' || config.signingSecretCreated
+      ? secretForResponse
+      : null
+  };
+};
+
 exports.resetToken = async (merchantCode) => {
   const merchantToken = `up_live_${crypto.randomBytes(32).toString('hex')}`;
   const tokenHash = crypto.createHash('sha256').update(merchantToken).digest('hex');

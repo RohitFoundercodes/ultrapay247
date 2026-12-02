@@ -42,6 +42,14 @@ exports.updateWebhookUrl = async (req, res, next) => {
   }
 };
 
+exports.updateWebhookConfig = async (req, res, next) => {
+  try {
+    res.json(await service.updateWebhookConfig(req.user.id, req.body));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.changePassword = async (req, res, next) => {
   try {
     res.json(await service.changePassword(req.user.id, req.body));

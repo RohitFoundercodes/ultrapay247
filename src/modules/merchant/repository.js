@@ -355,6 +355,60 @@ exports.updateWebhookUrlById = async (merchantId, webhookUrl) => {
   }
 };
 
+exports.updateWebhookConfigById = async (
+  merchantId,
+  { url, enabled, signingSecretEncrypted, secretMode }
+) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT webhook_signing_secret_encrypted
+       FROM merchant_details WHERE merchant_id=? FOR UPDATE`,
+      [merchantId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return null;
+    }
+
+    let storedSecret = rows[0].webhook_signing_secret_encrypted;
+    let signingSecretCreated = false;
+    if (secretMode === 'replace') {
+      storedSecret = signingSecretEncrypted;
+    } else if (secretMode === 'clear') {
+      storedSecret = null;
+    } else if (secretMode === 'if_missing' && !storedSecret) {
+      storedSecret = signingSecretEncrypted;
+      signingSecretCreated = true;
+    }
+
+    await connection.query(
+      `UPDATE merchant_details
+       SET webhook_url=?, webhook_enabled=?, webhook_signing_secret_encrypted=?,
+         updated_at=CURRENT_TIMESTAMP
+       WHERE merchant_id=?`,
+      [url, enabled, storedSecret, merchantId]
+    );
+    const [[config]] = await connection.query(
+      `SELECT webhook_url, webhook_enabled, webhook_signing_secret_encrypted
+       FROM merchant_details WHERE merchant_id=?`,
+      [merchantId]
+    );
+    await connection.commit();
+    return { ...config, signingSecretCreated };
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back merchant webhook configuration:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
 exports.resetToken = async (merchantCode, tokenHash, tokenLast4) => {
   const [result] = await db.query(
     `UPDATE merchant_details d

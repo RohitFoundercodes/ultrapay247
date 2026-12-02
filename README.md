@@ -408,12 +408,30 @@ PATCH /api/merchant/webhook
 Authorization: Bearer <merchant-token>
 Content-Type: application/json
 
-{ "webhookUrl": "https://merchant.example.com/payment-updates" }
+{
+  "url": "https://merchant.example.com/payment-updates",
+  "enabled": true
+}
 ```
 
-Use an HTTP or HTTPS URL with at most 2048 characters. Send `null` or an empty
-string to clear it. This stores the merchant-specific destination only;
-payment webhook delivery is not implemented yet.
+The response includes the saved URL, enabled state, and whether a signing secret
+is configured. A secret is generated and returned once when enabling webhooks
+for the first time; supply `signingSecret` to rotate it. Secrets are encrypted
+at rest and are not returned again unless rotated. Set `enabled` to `false` and
+send `"url": null` to disable and clear the URL. URLs must use HTTP or HTTPS and
+be at most 2048 characters; provided signing secrets must be 32-256 bytes.
+
+```json
+{
+  "url": "https://merchant.example.com/payment-updates",
+  "enabled": true,
+  "signingSecretConfigured": true,
+  "signingSecret": "<returned-once>"
+}
+```
+
+The destination and signing configuration are stored per merchant. Payment
+webhook delivery is not implemented yet.
 
 Merchants and admins can change their own password using
 `PATCH /api/auth/change-password` and `PATCH /api/admin/change-password`,
