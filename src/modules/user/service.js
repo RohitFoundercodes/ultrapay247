@@ -88,6 +88,12 @@ exports.updateProfile = async (merchantId, input) =>
 exports.getProfileById = async (merchantId) =>
   merchantService.getProfileById(merchantId);
 
+exports.getWebhookUrl = async (merchantId) =>
+  merchantService.getWebhookUrl(merchantId);
+
+exports.updateWebhookUrl = async (merchantId, input) =>
+  merchantService.updateWebhookUrl(merchantId, input);
+
 exports.changePassword = async (merchantId, input) => {
   try {
     const { currentPassword, newPassword } = passwordChange.normalize(input);

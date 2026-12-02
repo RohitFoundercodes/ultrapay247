@@ -7,6 +7,9 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /health`
 - `POST /api/auth/register`
 - `POST /api/auth/login`
+- `GET /api/auth/webhook`
+- `PATCH /api/auth/webhook`
+- `PATCH /api/merchant/webhook`
 - `GET /api/auth/me`
 - `PATCH /api/auth/me`
 - `PATCH /api/auth/change-password`
@@ -385,6 +388,32 @@ Update the merchant's own profile with `PATCH /api/auth/me`. Only `name`,
   "companyName": "Example Trading"
 }
 ```
+
+Merchants manage their own webhook destination separately; these endpoints do
+not change the existing profile API. Both require the merchant's JWT:
+
+```http
+GET /api/auth/webhook
+Authorization: Bearer <merchant-token>
+```
+
+```json
+{ "webhookUrl": null }
+```
+
+Set or clear the URL with the dedicated `PATCH /api/merchant/webhook` endpoint:
+
+```http
+PATCH /api/merchant/webhook
+Authorization: Bearer <merchant-token>
+Content-Type: application/json
+
+{ "webhookUrl": "https://merchant.example.com/payment-updates" }
+```
+
+Use an HTTP or HTTPS URL with at most 2048 characters. Send `null` or an empty
+string to clear it. This stores the merchant-specific destination only;
+payment webhook delivery is not implemented yet.
 
 Merchants and admins can change their own password using
 `PATCH /api/auth/change-password` and `PATCH /api/admin/change-password`,

@@ -73,6 +73,30 @@ function optionalBoolean(value, label, defaultValue) {
   return value;
 }
 
+function webhookUrl(value) {
+  if (value === undefined || value === null ||
+      (typeof value === 'string' && !value.trim())) return null;
+  if (typeof value !== 'string' || value.trim().length > 2048) {
+    invalid('Webhook URL must be a valid HTTP or HTTPS URL with at most 2048 characters');
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    invalid('Webhook URL must be a valid HTTP or HTTPS URL');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname ||
+      parsed.username || parsed.password) {
+    invalid('Webhook URL must be a valid HTTP or HTTPS URL without embedded credentials');
+  }
+  const normalized = parsed.toString();
+  if (normalized.length > 2048) {
+    invalid('Webhook URL must be a valid HTTP or HTTPS URL with at most 2048 characters');
+  }
+  return normalized;
+}
+
 function queryString(query, key) {
   const value = query[key];
   if (value === undefined) return undefined;
@@ -611,6 +635,36 @@ exports.updateProfile = async (merchantId, input) => {
       payoutEnabled: Boolean(merchant.payout_enabled)
     }
   };
+};
+
+exports.getWebhookUrl = async (merchantId) => {
+  const row = await repository.getWebhookUrlById(merchantId);
+  if (!row) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  return { webhookUrl: row.webhook_url || null };
+};
+
+exports.updateWebhookUrl = async (merchantId, input) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      !Object.prototype.hasOwnProperty.call(input, 'webhookUrl')) {
+    invalid('A webhookUrl field is required');
+  }
+  for (const field of Object.keys(input)) {
+    if (field !== 'webhookUrl') invalid(`Field ${field} cannot be updated`);
+  }
+  if (input.webhookUrl === undefined) invalid('Webhook URL must be a string or null');
+
+  const value = webhookUrl(input.webhookUrl);
+  const updated = await repository.updateWebhookUrlById(merchantId, value);
+  if (!updated) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  return { webhookUrl: value };
 };
 
 exports.resetToken = async (merchantCode) => {

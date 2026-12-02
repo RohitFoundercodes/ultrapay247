@@ -194,6 +194,14 @@ exports.getProfileById = async (merchantId) => {
   return rows[0];
 };
 
+exports.getWebhookUrlById = async (merchantId) => {
+  const [rows] = await db.query(
+    'SELECT webhook_url FROM merchant_details WHERE merchant_id=?',
+    [merchantId]
+  );
+  return rows[0];
+};
+
 exports.updateByCode = async (merchantCode, merchantUpdates, detailUpdates) => {
   const merchantColumns = { name: 'name', email: 'email', status: 'status' };
   const detailColumns = {
@@ -265,7 +273,10 @@ exports.updateByCode = async (merchantCode, merchantUpdates, detailUpdates) => {
 
 exports.updateProfileById = async (merchantId, merchantUpdates, detailUpdates) => {
   const merchantColumns = { name: 'name', email: 'email' };
-  const detailColumns = { mobile: 'mobile', companyName: 'company_name' };
+  const detailColumns = {
+    mobile: 'mobile',
+    companyName: 'company_name'
+  };
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -305,6 +316,38 @@ exports.updateProfileById = async (merchantId, merchantUpdates, detailUpdates) =
       await connection.rollback();
     } catch (rollbackError) {
       console.error('Failed to roll back merchant profile update:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
+exports.updateWebhookUrlById = async (merchantId, webhookUrl) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      'SELECT merchant_id FROM merchant_details WHERE merchant_id=? FOR UPDATE',
+      [merchantId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return false;
+    }
+
+    await connection.query(
+      `UPDATE merchant_details SET webhook_url=?, updated_at=CURRENT_TIMESTAMP
+       WHERE merchant_id=?`,
+      [webhookUrl, merchantId]
+    );
+    await connection.commit();
+    return true;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back merchant webhook URL update:', rollbackError.message);
     }
     throw error;
   } finally {

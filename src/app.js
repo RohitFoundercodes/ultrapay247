@@ -36,6 +36,7 @@ app.use(express.json());
 
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'UltraPay' }));
 app.use('/api/auth', require('./modules/user/routes'));
+app.use('/api/merchant', require('./modules/merchant/webhook-routes'));
 app.use('/api/admin', require('./modules/admin/routes'));
 app.use('/api/dashboard', require('./modules/dashboard/merchant-routes'));
 app.use(
