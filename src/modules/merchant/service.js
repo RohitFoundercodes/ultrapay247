@@ -4,7 +4,7 @@ const { hash } = require('../../utils/hash');
 const { encrypt, decrypt } = require('../../utils/encryption');
 const { generate } = require('../../utils/jwt');
 const { toKolkataIso } = require('../../utils/time');
-const merchantPanelUrl = process.env.MERCHANT_PANEL_URL || 'https://ultra-pay247-merchant.vercel.app';
+const merchantPanelUrl = process.env.MERCHANT_PANEL_URL || 'https://ultrapay247merchant.vercel.app';
 
 function invalid(message) {
   const error = new Error(message);
