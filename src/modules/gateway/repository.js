@@ -96,6 +96,19 @@ exports.getById = async (id) => {
   return rows[0];
 };
 
+exports.getMerchantPayinGatewayAccount = async (merchantId) => {
+  const [rows] = await db.query(
+    `SELECT d.payin_gateway_account_id, g.provider_name, g.gateway_code,
+        g.direction, g.payment_methods, g.status
+     FROM merchant_details d
+     LEFT JOIN payment_gateway_accounts g
+       ON g.id=d.payin_gateway_account_id
+     WHERE d.merchant_id=?`,
+    [merchantId]
+  );
+  return rows[0];
+};
+
 exports.create = async (account) => {
   const [result] = await db.query(
     `INSERT INTO payment_gateway_accounts (

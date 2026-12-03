@@ -3,6 +3,9 @@ const controller = require('./controller');
 
 router.post('/', controller.create);
 router.get('/', controller.getAll);
+router.get('/:merchantId/payin-gateway/logs', controller.getPayinGatewayAssignmentLogs);
+router.get('/:merchantId/payin-gateway', controller.getPayinGatewayAssignment);
+router.patch('/:merchantId/payin-gateway', controller.assignPayinGateway);
 router.get('/:merchantId/ledger', controller.getLedger);
 router.post('/:merchantId/ledger', controller.createLedgerEntry);
 router.post('/:merchantId/token/reset', controller.resetToken);

@@ -1,0 +1,105 @@
+const crypto = require('crypto');
+const gatewayService = require('../gateway/service');
+const paymentService = require('../payment/service');
+
+const allowedFields = new Set([
+  'amount',
+  'customer',
+  'returnUrl',
+  'description'
+]);
+
+function invalid(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+function requiredString(value, label, maximumLength) {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > maximumLength) {
+    invalid(`${label} is required and must be at most ${maximumLength} characters`);
+  }
+  return value.trim();
+}
+
+function optionalString(value, label, maximumLength) {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || value.trim().length > maximumLength) {
+    invalid(`${label} must be at most ${maximumLength} characters`);
+  }
+  return value.trim() || undefined;
+}
+
+function generatedId(prefix) {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+}
+
+exports.create = async (merchantId, input, requestContext) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    invalid('A payin request object is required');
+  }
+  for (const field of Object.keys(input)) {
+    if (!allowedFields.has(field)) invalid(`Field ${field} is not supported`);
+  }
+
+  const returnUrl = requiredString(input.returnUrl, 'Return URL', 2048);
+
+  if (!input.customer || typeof input.customer !== 'object' || Array.isArray(input.customer)) {
+    invalid('Customer details are required');
+  }
+  for (const field of Object.keys(input.customer)) {
+    if (!['name', 'phone', 'email'].includes(field)) {
+      invalid(`Customer field ${field} is not supported`);
+    }
+  }
+  const customer = {
+    name: requiredString(input.customer.name, 'Customer name', 150),
+    phone: requiredString(input.customer.phone, 'Customer phone', 20)
+  };
+  if (!/^\+?[0-9]{8,15}$/.test(customer.phone)) {
+    invalid('Customer phone must contain 8-15 digits, optionally prefixed with +');
+  }
+  customer.email = optionalString(input.customer.email, 'Customer email', 150);
+  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
+    invalid('Customer email is invalid');
+  }
+
+  const gatewayAccount = await gatewayService.getMerchantTrustpayPayinAccount(merchantId);
+  const orderId = generatedId('ORD');
+  const reference = generatedId('PAY');
+
+  const request = {
+    reference,
+    orderId,
+    amount: input.amount,
+    currency: 'INR',
+    gatewayAccountId: gatewayAccount.id,
+    method: gatewayAccount.method,
+    payer: { name: customer.name, phone: customer.phone },
+    customerEmail: customer.email,
+    returnUrl,
+    narration: reference,
+    description: optionalString(input.description, 'Description', 255)
+  };
+  const payment = await paymentService.create(merchantId, request, requestContext);
+  if (!payment.checkoutUrl) {
+    invalid('TrustPay did not provide a hosted checkout URL', 502);
+  }
+
+  const checkout = payment.gatewayResponse && payment.gatewayResponse.checkout;
+  return {
+    payment: {
+      reference: payment.reference,
+      orderId: payment.order_id || orderId,
+      paymentId: payment.payment_id || null,
+      gatewayAccountId: gatewayAccount.id,
+      method: gatewayAccount.method,
+      amount: Number(payment.amount),
+      currency: payment.currency,
+      status: payment.status,
+      paymentUrl: payment.checkoutUrl,
+      expiresAt: checkout && checkout.expiresAt || null,
+      customer
+    }
+  };
+};

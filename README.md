@@ -23,6 +23,9 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /api/admin/merchants/:merchantId`
 - `PATCH /api/admin/merchants/:merchantId`
 - `PATCH /api/admin/merchants/:merchantId/details`
+- `GET /api/admin/merchants/:merchantId/payin-gateway`
+- `PATCH /api/admin/merchants/:merchantId/payin-gateway`
+- `GET /api/admin/merchants/:merchantId/payin-gateway/logs`
 - `PATCH /api/admin/merchants/:merchantId/status`
 - `POST /api/admin/merchants/:merchantId/token/reset`
 - `GET /api/admin/merchants/:merchantId/ledger`
@@ -61,6 +64,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `POST /api/payin/request`
 - `GET /api/payin/request`
 - `GET /api/payin/request/:id`
+- `POST /api/user-payin`
 - `GET /api/admin/payout/stats`
 - `GET /api/admin/payout/transactions`
 - `GET /api/admin/payout/transactions/:id`
@@ -92,8 +96,9 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `PATCH /api/admin/notifications/read-all`
 
 Payin, payment, and payout endpoints accept a merchant JWT or the generated
-`X-Merchant-Id` and `X-Merchant-Token` headers. Payout requests require payout
-to be enabled for the merchant. Admin payout endpoints require an admin JWT.
+`X-Merchant-Id` and `X-Merchant-Token` headers. The separate hosted payin
+endpoint accepts only the merchant code and token headers. Payout requests
+require payout to be enabled for the merchant. Admin payout endpoints require an admin JWT.
 Payout creation records a pending request; it does not initiate a bank transfer.
 Admin login returns an admin-role JWT and never includes the password hash in its response.
 Admin login accepts optional `deviceId` and `deviceName` values together and
@@ -258,6 +263,134 @@ with the TrustPay checkout (up to 24 hours if the provider omits an expiry).
 The page polls the saved payment status; it does not independently verify UPI
 transfers. Update the payment record only after verifying the result with
 TrustPay.
+
+### Server-to-server hosted payin
+
+Use the separate `POST /api/user-payin` endpoint when creating a customer
+checkout from your merchant backend. It accepts only `X-Merchant-Id` and
+`X-Merchant-Token` authentication headers (not a merchant JWT), requires
+payins to be enabled, and generates the payment reference on the server.
+Keep the merchant token on your server; do not expose it in browser or mobile
+app code. The API selects its gateway account and payment method from the
+database assignment for the authenticated merchant. An admin must assign an
+enabled `TRUSTPAY24` payin account with `UPI` enabled before use.
+
+```http
+POST /api/user-payin
+X-Merchant-Id: MCH0001
+X-Merchant-Token: <merchant-token>
+Content-Type: application/json
+
+{
+  "amount": 500.00,
+  "customer": {
+    "name": "Asha Kumar",
+    "phone": "9876543210",
+    "email": "asha@example.com"
+  },
+  "returnUrl": "https://shop.example/payments/return"
+}
+```
+
+The response includes the generated reference and hosted `paymentUrl`, together
+with the generated order ID, selected gateway account and method, amount,
+status, expiry, and submitted customer details. Redirect the customer to
+`paymentUrl`. The accepted request fields are `amount`, `customer` (`name`,
+`phone`, optional `email`), and HTTPS `returnUrl`. Order ID, reference,
+gateway account, payment method, and INR currency are selected or generated
+by the backend. The backend sets the checkout expiry to 900 seconds and uses
+the generated reference as the payment narration. `description` is optional.
+
+Admins can read or change a merchant's assignment with
+`GET /api/admin/merchants/:merchantId/payin-gateway` and
+`PATCH /api/admin/merchants/:merchantId/payin-gateway`. These routes require an
+admin JWT. `gatewayAccountId` must refer to an enabled TrustPay account
+configured for payin with UPI enabled; set it to `null` to remove the
+assignment. Assignments are stored in `merchant_details` and used by
+`POST /api/user-payin`. Each successful assign, change, or clear action is
+recorded with the previous and new account IDs, the acting admin, and the
+assignment date/time. Read the paginated history from
+`GET /api/admin/merchants/:merchantId/payin-gateway/logs`; it accepts `page`
+(default `1`) and `limit` (default `20`, maximum `100`). For example:
+
+```http
+PATCH /api/admin/merchants/MRC_0123456789ABCDEF01234567/payin-gateway
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+
+{
+  "gatewayAccountId": 1
+}
+```
+
+The assignment endpoint returns the merchant and selected gateway details:
+
+```json
+{
+  "merchantId": "MRC_0123456789ABCDEF01234567",
+  "gateway": {
+    "id": 1,
+    "providerName": "TrustPay24",
+    "code": "TRUSTPAY24",
+    "direction": "payin",
+    "paymentMethods": ["UPI"],
+    "status": "enabled"
+  }
+}
+```
+
+The log endpoint returns newest events first, with `assignedAt` shown in
+Asia/Kolkata time:
+
+```json
+{
+  "logs": [
+    {
+      "id": 13,
+      "merchantId": "MRC_0123456789ABCDEF01234567",
+      "previousGatewayAccountId": null,
+      "gatewayAccountId": 1,
+      "adminId": 2,
+      "adminName": "Admin User",
+      "assignedAt": "2026-12-03T15:15:00+05:30"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 1,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPreviousPage": false
+  }
+}
+```
+
+The user payin response continues to include the assigned gateway ID and UPI
+method:
+
+```json
+{
+  "payment": {
+    "reference": "PAY-MIW3K8Q0-8A13E7F5C2D49B06",
+    "orderId": "ORD-MIW3K8Q0-8A13E7F5C2D49B06",
+    "paymentId": "dd61337b-04e0-4bfb-b497-ae568a289122",
+    "gatewayAccountId": 1,
+    "method": "UPI",
+    "amount": 500,
+    "currency": "INR",
+    "status": "pending",
+    "paymentUrl": "https://api.example.com/checkout/<signed-token>",
+    "expiresAt": "2026-12-03T06:39:46.1569034Z",
+    "customer": {
+      "name": "Asha Kumar",
+      "phone": "9876543210",
+      "email": "asha@example.com"
+    }
+  }
+}
+```
+
 Use `GET /api/payin/request/:id` to check the status. References must be
 unique; amounts must be positive with at most two decimal places. If supplied,
 the gateway account must be enabled and configured for payin.

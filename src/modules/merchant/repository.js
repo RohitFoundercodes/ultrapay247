@@ -202,6 +202,95 @@ exports.getWebhookUrlById = async (merchantId) => {
   return rows[0];
 };
 
+exports.getPayinGatewayAssignmentByCode = async (merchantCode) => {
+  const [rows] = await db.query(
+    `SELECT d.merchant_code, d.payin_gateway_account_id,
+        g.provider_name, g.gateway_code, g.direction, g.payment_methods, g.status
+     FROM merchant_details d
+     LEFT JOIN payment_gateway_accounts g
+       ON g.id=d.payin_gateway_account_id
+     WHERE d.merchant_code=?`,
+    [merchantCode]
+  );
+  return rows[0];
+};
+
+exports.assignPayinGatewayByCode = async (merchantCode, gatewayAccountId, adminId) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT merchant_id, merchant_code, payin_gateway_account_id
+       FROM merchant_details
+       WHERE merchant_code=?
+       FOR UPDATE`,
+      [merchantCode]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return false;
+    }
+
+    const current = rows[0];
+    await connection.query(
+      `UPDATE merchant_details
+       SET payin_gateway_account_id=?, updated_at=CURRENT_TIMESTAMP
+       WHERE merchant_id=?`,
+      [gatewayAccountId, current.merchant_id]
+    );
+    await connection.query(
+      `INSERT INTO merchant_payin_gateway_assignment_logs (
+        merchant_id, merchant_code, previous_gateway_account_id,
+        gateway_account_id, admin_id
+      ) VALUES (?, ?, ?, ?, ?)`,
+      [
+        current.merchant_id,
+        current.merchant_code,
+        current.payin_gateway_account_id,
+        gatewayAccountId,
+        adminId
+      ]
+    );
+    await connection.commit();
+    return true;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back payin gateway assignment:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
+exports.listPayinGatewayAssignmentLogs = async (merchantCode, { limit, offset }) => {
+  const [countRows, rows] = await Promise.all([
+    db.query(
+      `SELECT COUNT(*) AS total
+       FROM merchant_payin_gateway_assignment_logs
+       WHERE merchant_code=?`,
+      [merchantCode]
+    ),
+    db.query(
+      `SELECT l.id, l.merchant_id, l.merchant_code,
+          l.previous_gateway_account_id, l.gateway_account_id,
+          l.admin_id, a.name AS admin_name, l.assigned_at
+       FROM merchant_payin_gateway_assignment_logs l
+       LEFT JOIN admins a ON a.id=l.admin_id
+       WHERE l.merchant_code=?
+       ORDER BY l.assigned_at DESC, l.id DESC
+       LIMIT ? OFFSET ?`,
+      [merchantCode, limit, offset]
+    )
+  ]);
+  return {
+    rows: rows[0],
+    total: Number(countRows[0][0].total)
+  };
+};
+
 exports.updateByCode = async (merchantCode, merchantUpdates, detailUpdates) => {
   const merchantColumns = { name: 'name', email: 'email', status: 'status' };
   const detailColumns = {

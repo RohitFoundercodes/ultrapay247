@@ -240,6 +240,28 @@ exports.getPayinIntegrationAccount = async (idValue) => {
   };
 };
 
+exports.getMerchantTrustpayPayinAccount = async (merchantId) => {
+  const account = await repository.getMerchantPayinGatewayAccount(merchantId);
+  if (!account || !account.payin_gateway_account_id) {
+    invalid('No payin gateway is assigned to this merchant', 409);
+  }
+  if (account.status !== 'enabled' || !['payin', 'both'].includes(account.direction)) {
+    invalid('The merchant payin gateway is disabled or not configured for payins', 409);
+  }
+  if (account.gateway_code !== 'TRUSTPAY24') {
+    invalid('The merchant payin gateway must be TRUSTPAY24 for hosted user payins', 409);
+  }
+  const paymentMethods = parsePaymentMethods(account.payment_methods);
+  if (!paymentMethods.some(method => String(method).toUpperCase() === 'UPI')) {
+    invalid('The assigned TRUSTPAY24 gateway must have UPI enabled', 409);
+  }
+  return {
+    id: parseId(String(account.payin_gateway_account_id)),
+    code: account.gateway_code,
+    method: 'UPI'
+  };
+};
+
 exports.getPayoutIntegrationAccount = async (idValue) => {
   const row = await repository.getById(parseId(String(idValue)));
   if (!row || row.status !== 'enabled' || !['payout', 'both'].includes(row.direction)) {

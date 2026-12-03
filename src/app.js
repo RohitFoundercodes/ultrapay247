@@ -47,6 +47,7 @@ app.use(
   require('./middlewares/merchant-auth'),
   require('./modules/notification/routes')('merchant')
 );
+app.use('/api/user-payin', require('./modules/hosted-payin/routes'));
 app.use('/api/payin', require('./modules/payin/merchant-routes'));
 app.use('/api/disputes', require('./modules/dispute/merchant-routes'));
 app.use('/api/direct-fund-requests', require('./modules/direct-fund/merchant-routes'));
