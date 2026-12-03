@@ -103,3 +103,33 @@ exports.create = async (merchantId, input, requestContext) => {
     }
   };
 };
+
+exports.createForPublicUser = async (merchantId, payinMinAmount, requestContext) => {
+  const amount = Number(payinMinAmount);
+  if (payinMinAmount === null || payinMinAmount === undefined ||
+      !Number.isFinite(amount) || amount <= 0 ||
+      Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
+    invalid('A positive merchant payin minimum amount must be configured', 409);
+  }
+
+  const configuredBaseUrl = process.env.PUBLIC_BASE_URL ||
+    `${requestContext.protocol}://${requestContext.host}`;
+  let baseUrl;
+  try {
+    baseUrl = new URL(configuredBaseUrl);
+  } catch (error) {
+    invalid('PUBLIC_BASE_URL must be a valid HTTPS URL for public payins', 500);
+  }
+  if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password) {
+    invalid('PUBLIC_BASE_URL must be a valid HTTPS URL for public payins', 500);
+  }
+
+  return exports.create(merchantId, {
+    amount,
+    customer: {
+      name: 'Guest Customer',
+      phone: String(crypto.randomInt(1000000000, 9999999999))
+    },
+    returnUrl: new URL('/api/user-payin/return', baseUrl.origin).toString()
+  }, requestContext);
+};

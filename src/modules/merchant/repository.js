@@ -521,6 +521,17 @@ exports.findByCodeAndTokenHash = async (merchantCode, tokenHash) => {
   return rows[0];
 };
 
+exports.findPublicPayinMerchantByCode = async (merchantCode) => {
+  const [rows] = await db.query(
+    `SELECT m.id, m.status, d.merchant_code, d.payin_enabled, d.payin_min_amount
+     FROM merchants m
+     JOIN merchant_details d ON d.merchant_id=m.id
+     WHERE d.merchant_code=?`,
+    [merchantCode]
+  );
+  return rows[0];
+};
+
 exports.getLedger = async (merchantCode) => {
   const [rows] = await db.query(
     `SELECT l.id, l.entry_type, l.amount, l.commission_amount,

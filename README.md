@@ -264,42 +264,35 @@ The page polls the saved payment status; it does not independently verify UPI
 transfers. Update the payment record only after verifying the result with
 TrustPay.
 
-### Server-to-server hosted payin
-
-Use the separate `POST /api/user-payin` endpoint when creating a customer
-checkout from your merchant backend. It accepts only `X-Merchant-Id` and
-`X-Merchant-Token` authentication headers (not a merchant JWT), requires
-payins to be enabled, and generates the payment reference on the server.
-Keep the merchant token on your server; do not expose it in browser or mobile
-app code. The API selects its gateway account and payment method from the
-database assignment for the authenticated merchant. An admin must assign an
-enabled `TRUSTPAY24` payin account with `UPI` enabled before use.
+### Hosted user payin
 
 ```http
 POST /api/user-payin
 X-Merchant-Id: MCH0001
-X-Merchant-Token: <merchant-token>
-Content-Type: application/json
-
-{
-  "amount": 500.00,
-  "customer": {
-    "name": "Asha Kumar",
-    "phone": "9876543210",
-    "email": "asha@example.com"
-  },
-  "returnUrl": "https://shop.example/payments/return"
-}
 ```
 
-The response includes the generated reference and hosted `paymentUrl`, together
+Any user can create a checkout using only the public `X-Merchant-Id` header.
+Payins must be enabled and the merchant must have a positive `payin_min_amount`
+configured; that minimum is used as the transaction amount. The backend
+generates generic payer details, the order ID and reference, and an API-hosted
+HTTPS return URL. It selects the gateway account and method from the merchant's
+database assignment. An admin must assign an enabled `TRUSTPAY24` payin account
+with `UPI` enabled before use. Set `PUBLIC_BASE_URL` to the public HTTPS origin
+of this API.
+
+The response contains the generated reference and hosted `paymentUrl`, along
 with the generated order ID, selected gateway account and method, amount,
-status, expiry, and submitted customer details. Redirect the customer to
-`paymentUrl`. The accepted request fields are `amount`, `customer` (`name`,
-`phone`, optional `email`), and HTTPS `returnUrl`. Order ID, reference,
-gateway account, payment method, and INR currency are selected or generated
-by the backend. The backend sets the checkout expiry to 900 seconds and uses
-the generated reference as the payment narration. `description` is optional.
+status, expiry, and generated customer details. Redirect the user to
+`paymentUrl`. The API sets checkout expiry to 900 seconds and uses the
+generated reference as the payment narration. The return URL
+`GET /api/user-payin/return` displays a generic completion message; it does not
+verify the payment.
+
+Existing server-to-server callers may continue to send
+`X-Merchant-Id` and `X-Merchant-Token` with the previous JSON body containing
+`amount`, `customer` (`name`, `phone`, optional `email`), and HTTPS `returnUrl`.
+`description` remains optional. The token-authenticated request behavior
+remains unchanged.
 
 Admins can read or change a merchant's assignment with
 `GET /api/admin/merchants/:merchantId/payin-gateway` and
