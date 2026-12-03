@@ -35,6 +35,9 @@ app.use(apiRateLimit);
 app.use(express.json());
 
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'UltraPay' }));
+const paymentController = require('./modules/payment/controller');
+app.get('/checkout/:token', paymentController.checkoutPage);
+app.get('/api/checkout/:token', paymentController.getCheckout);
 app.use('/api/auth', require('./modules/user/routes'));
 app.use('/api/merchant', require('./modules/merchant/webhook-routes'));
 app.use('/api/admin', require('./modules/admin/routes'));

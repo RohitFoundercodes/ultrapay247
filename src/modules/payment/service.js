@@ -1,8 +1,11 @@
 const repo = require('./repository');
 const gatewayService = require('../gateway/service');
 const createTrustpay24Payin = require('../gateway/trustpay24');
+const jwt = require('jsonwebtoken');
+const QRCode = require('qrcode');
 
 const allowedStatuses = new Set(['pending', 'succeeded', 'failed', 'refunded']);
+const checkoutTokenLifetimeSeconds = 86400;
 
 function fail(message, status = 400) {
   const error = new Error(message);
@@ -65,7 +68,7 @@ function normalizeTrustpay24Request(data, account, reference, description, curre
   };
 }
 
-exports.create = async (merchantId, data) => {
+exports.create = async (merchantId, data, requestContext) => {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     fail('A payin request object is required');
   }
@@ -119,11 +122,25 @@ exports.create = async (merchantId, data) => {
   const description = optionalString(data.description, 'Description', 255);
   let providerResponse;
   let providerPaymentId = paymentId;
+  let checkoutBaseUrl;
 
   if (gatewayAccount && gatewayAccount.code === 'TRUSTPAY24') {
     const request = normalizeTrustpay24Request(
       data, gatewayAccount, reference, description, currency
     );
+    const configuredBaseUrl = process.env.PUBLIC_BASE_URL ||
+      `${requestContext.protocol}://${requestContext.host}`;
+    let parsedBaseUrl;
+    try {
+      parsedBaseUrl = new URL(configuredBaseUrl);
+    } catch (error) {
+      fail('PUBLIC_BASE_URL must be a valid HTTP or HTTPS URL', 500);
+    }
+    if (!['http:', 'https:'].includes(parsedBaseUrl.protocol) ||
+        parsedBaseUrl.username || parsedBaseUrl.password) {
+      fail('PUBLIC_BASE_URL must be a valid HTTP or HTTPS URL', 500);
+    }
+    checkoutBaseUrl = parsedBaseUrl.origin;
     providerResponse = await createTrustpay24Payin({
       reference,
       amount: Math.round(amount * 100) / 100,
@@ -152,13 +169,119 @@ exports.create = async (merchantId, data) => {
       amount: Math.round(amount * 100) / 100,
       currency,
       customerEmail,
-      description
+      description,
+      checkoutData: providerResponse
+        ? { gatewayResponse: providerResponse, returnUrl: data.returnUrl.trim() }
+        : null
     });
-    return providerResponse ? { ...payment, gatewayResponse: providerResponse } : payment;
+    if (!providerResponse) return payment;
+
+    const expiresAt = Date.parse(
+      providerResponse.checkout && providerResponse.checkout.expiresAt
+    );
+    const remainingSeconds = Number.isFinite(expiresAt)
+      ? Math.ceil((expiresAt - Date.now()) / 1000)
+      : checkoutTokenLifetimeSeconds;
+    const tokenLifetime = Math.max(
+      1,
+      Math.min(checkoutTokenLifetimeSeconds, remainingSeconds)
+    );
+    const checkoutToken = jwt.sign({
+      purpose: 'trustpay-checkout',
+      paymentId: payment.id
+    }, process.env.JWT_SECRET, { expiresIn: tokenLifetime });
+    return {
+      ...payment,
+      gatewayResponse: providerResponse,
+      checkoutUrl: `${checkoutBaseUrl}/checkout/${checkoutToken}`
+    };
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') fail('Payment reference already exists', 409);
     throw error;
   }
+};
+
+exports.getCheckout = async (token) => {
+  let claims;
+  try {
+    claims = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (error) {
+    if (error.name === 'TokenExpiredError') fail('Checkout link has expired', 410);
+    fail('Checkout link is invalid', 404);
+  }
+  if (!claims || claims.purpose !== 'trustpay-checkout' ||
+      !Number.isSafeInteger(claims.paymentId) || claims.paymentId < 1) {
+    fail('Checkout link is invalid', 404);
+  }
+
+  const payment = await repo.getCheckoutById(claims.paymentId);
+  if (!payment || !payment.checkout_data) fail('Checkout not found', 404);
+
+  const checkoutData = typeof payment.checkout_data === 'string'
+    ? JSON.parse(payment.checkout_data)
+    : payment.checkout_data;
+  const gatewayResponse = checkoutData && checkoutData.gatewayResponse;
+  if (!gatewayResponse || typeof gatewayResponse !== 'object') {
+    fail('Checkout details are unavailable', 500);
+  }
+
+  const providerPayment = gatewayResponse.payment || {};
+  const upiString = typeof providerPayment.upiString === 'string' &&
+    providerPayment.upiString.startsWith('upi://pay?')
+    ? providerPayment.upiString
+    : null;
+  const providerAmount = Number(
+    providerPayment.amount === undefined ? gatewayResponse.amount : providerPayment.amount
+  );
+  const amount = Number.isFinite(providerAmount) && providerAmount > 0
+    ? providerAmount
+    : Number(payment.amount);
+  const checkoutUrlValue = gatewayResponse.checkout && gatewayResponse.checkout.url;
+  let checkoutUrl = null;
+  if (typeof checkoutUrlValue === 'string') {
+    try {
+      const parsedUrl = new URL(checkoutUrlValue);
+      if (parsedUrl.protocol === 'https:' && !parsedUrl.username && !parsedUrl.password) {
+        checkoutUrl = parsedUrl.toString();
+      }
+    } catch (error) {
+      checkoutUrl = null;
+    }
+  }
+
+  const expiresAt = providerPayment.expiresAt ||
+    (gatewayResponse.checkout && gatewayResponse.checkout.expiresAt) || null;
+  return {
+    payment: {
+      reference: payment.reference,
+      orderId: payment.order_id,
+      amount: Number(payment.amount),
+      currency: payment.currency,
+      status: payment.status,
+      updatedAt: payment.updated_at
+    },
+    checkout: {
+      amount,
+      upiString,
+      payeeName: providerPayment.payee && providerPayment.payee.name || null,
+      payeeUpiId: providerPayment.payee && providerPayment.payee.upiId || null,
+      paymentApp: providerPayment.payee && providerPayment.payee.paymentApp || null,
+      remark: providerPayment.remark || gatewayResponse.txnCode || null,
+      expiresAt,
+      checkoutUrl
+    },
+    qrCode: upiString ? await QRCode.toDataURL(upiString, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 256
+    }) : null,
+    expired: Number.isFinite(Date.parse(expiresAt)) && Date.parse(expiresAt) <= Date.now(),
+    amountMismatch: Math.round(amount * 100) !== Math.round(Number(payment.amount) * 100),
+    returnUrl: typeof checkoutData.returnUrl === 'string' &&
+      /^https:\/\//i.test(checkoutData.returnUrl)
+      ? checkoutData.returnUrl
+      : null
+  };
 };
 
 exports.getAll = (merchantId) => repo.getAll(merchantId);

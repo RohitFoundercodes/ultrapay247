@@ -2,6 +2,10 @@ const db = require('../../config/db');
 const notifications = require('../notification/repository');
 const transactionLimits = require('../merchant/transaction-limits');
 
+const paymentColumns = `id, merchant_id, reference, order_id, gateway_account_id,
+  provider_name, amount, commission_amount, net_amount, payment_id, currency,
+  status, settlement_status, utr, customer_email, description, created_at, updated_at`;
+
 exports.create = async (data) => {
   let providerName = data.providerName;
   if (data.gatewayAccountId) {
@@ -38,12 +42,13 @@ exports.create = async (data) => {
       `INSERT INTO payments
         (merchant_id, reference, order_id, gateway_account_id, provider_name,
          amount, commission_amount, net_amount, currency, payment_id,
-         customer_email, description)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         customer_email, description, checkout_data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.merchantId, data.reference, data.orderId, data.gatewayAccountId,
         providerName, data.amount, commissionAmount, netAmount, data.currency,
-        data.paymentId, data.customerEmail, data.description
+        data.paymentId, data.customerEmail, data.description,
+        data.checkoutData ? JSON.stringify(data.checkoutData) : null
       ]
     );
     await notifications.createForAdmins(connection, {
@@ -73,7 +78,8 @@ exports.validateLimits = (merchantId, amount, currency) => transactionLimits.val
 
 exports.getAll = async (merchantId) => {
   const [rows] = await db.query(
-    'SELECT * FROM payments WHERE merchant_id=? ORDER BY created_at DESC',
+    `SELECT ${paymentColumns}
+     FROM payments WHERE merchant_id=? ORDER BY created_at DESC`,
     [merchantId]
   );
   return rows;
@@ -81,8 +87,20 @@ exports.getAll = async (merchantId) => {
 
 exports.getOne = async (merchantId, id) => {
   const [rows] = await db.query(
-    'SELECT * FROM payments WHERE merchant_id=? AND id=?',
+    `SELECT ${paymentColumns}
+     FROM payments WHERE merchant_id=? AND id=?`,
     [merchantId, id]
+  );
+  return rows[0];
+};
+
+exports.getCheckoutById = async (id) => {
+  const [rows] = await db.query(
+    `SELECT id, reference, order_id, amount, currency, status, updated_at,
+      checkout_data
+     FROM payments
+     WHERE id=?`,
+    [id]
   );
   return rows[0];
 };

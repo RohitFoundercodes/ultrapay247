@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Complete your payment</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f5f7fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; }
+    main { width: min(100%, 480px); overflow: hidden; border: 1px solid #e5e9f2; border-radius: 22px; background: #fff; box-shadow: 0 18px 55px #25365a12; }
+    header { padding: 25px 28px 20px; border-bottom: 1px solid #edf0f5; }
+    .brand { display: flex; align-items: center; gap: 10px; color: #59667b; font-size: 13px; font-weight: 650; letter-spacing: .02em; }
+    .mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; color: #fff; background: #315be8; font-weight: 800; }
+    h1 { margin: 22px 0 4px; font-size: 22px; letter-spacing: -.025em; }
+    .subtle { margin: 0; color: #748096; font-size: 13px; }
+    .content { padding: 22px 28px 27px; }
+    .amount { margin: 0 0 4px; font-size: 36px; font-weight: 760; letter-spacing: -.045em; }
+    .amount-caption { margin: 0; color: #748096; font-size: 12px; }
+    .warning { display: none; margin-top: 15px; padding: 11px 12px; border: 1px solid #f3d291; border-radius: 10px; color: #80530b; background: #fff9e9; font-size: 12px; line-height: 1.5; }
+    .qr-area { display: grid; justify-items: center; gap: 8px; margin: 23px 0 17px; }
+    #qr { width: 224px; height: 224px; padding: 8px; border: 1px solid #e9edf4; border-radius: 14px; object-fit: contain; }
+    .qr-help { margin: 0; color: #748096; font-size: 12px; text-align: center; }
+    .details { display: grid; gap: 12px; margin: 21px 0; padding: 15px; border-radius: 12px; background: #f7f8fb; }
+    .detail { display: flex; justify-content: space-between; gap: 14px; font-size: 12px; }
+    .detail span:first-child { color: #748096; }
+    .detail span:last-child { overflow-wrap: anywhere; text-align: right; font-weight: 600; }
+    .status { display: inline-flex; align-items: center; gap: 7px; color: #875b0b; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status.succeeded { color: #16834b; }
+    .status.failed, .status.refunded, .status.expired { color: #be3946; }
+    .actions { display: grid; gap: 10px; }
+    .button { display: flex; min-height: 46px; align-items: center; justify-content: center; padding: 10px 14px; border: 0; border-radius: 11px; color: #fff; background: #315be8; font: inherit; font-size: 14px; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; }
+    .button.secondary { border: 1px solid #e3e8f1; color: #26334c; background: #fff; }
+    .button[hidden], [hidden] { display: none !important; }
+    .refresh { color: #315be8; background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+    #message { min-height: 18px; margin: 0; color: #748096; font-size: 12px; text-align: center; }
+    footer { padding: 14px 28px; border-top: 1px solid #edf0f5; color: #8791a3; font-size: 11px; text-align: center; }
+    @media (max-width: 420px) { header { padding: 21px 20px 17px; } .content { padding: 19px 20px 23px; } footer { padding: 13px 20px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span class="mark">U</span> Secure payment</div>
+      <h1 id="heading">Complete your payment</h1>
+      <p class="subtle" id="reference">Loading payment details…</p>
+    </header>
+    <section class="content">
+      <p class="amount" id="amount">—</p>
+      <p class="amount-caption">Pay this exact amount using UPI</p>
+      <div class="warning" id="amount-warning"></div>
+      <div class="qr-area" id="qr-area" hidden>
+        <img id="qr" alt="UPI payment QR code">
+        <p class="qr-help">Scan with a UPI app and verify the amount before paying.</p>
+      </div>
+      <div class="details">
+        <div class="detail"><span>Payment status</span><span class="status" id="status"><i class="dot"></i><span>Checking…</span></span></div>
+        <div class="detail"><span>Payee</span><span id="payee">—</span></div>
+        <div class="detail"><span>UPI ID</span><span id="upi-id">—</span></div>
+        <div class="detail"><span>Order reference</span><span id="order">—</span></div>
+        <div class="detail"><span>Expires</span><span id="expiry">—</span></div>
+      </div>
+      <div class="actions">
+        <a class="button" id="upi-button" hidden>Open UPI app</a>
+        <a class="button secondary" id="gateway-button" target="_blank" rel="noopener noreferrer" hidden>Continue to TrustPay checkout</a>
+        <a class="button secondary" id="return-button" hidden>Return to merchant</a>
+        <button class="refresh" id="refresh" type="button">Refresh payment status</button>
+        <p id="message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <footer>Never share your UPI PIN or OTP. Your bank will never ask for your UPI PIN to receive money.</footer>
+  </main>
+  <script>
+    (function () {
+      const token = window.location.pathname.split('/').filter(Boolean).pop();
+      const apiUrl = '/api/checkout/' + encodeURIComponent(token);
+      const terminalStatuses = new Set(['succeeded', 'failed', 'refunded']);
+      let refreshTimer;
+
+      function setStatus(status, expired) {
+        const element = document.getElementById('status');
+        const normalized = String(status || 'pending').toLowerCase();
+        const label = expired && normalized === 'pending' ? 'expired' : normalized;
+        element.className = 'status ' + label;
+        element.lastElementChild.textContent = label.replace(/^\w/, function (letter) {
+          return letter.toUpperCase();
+        });
+        if (normalized === 'succeeded') {
+          document.getElementById('heading').textContent = 'Payment received';
+        } else if (normalized === 'failed' || normalized === 'refunded') {
+          document.getElementById('heading').textContent = 'Payment ' + normalized;
+        } else if (expired) {
+          document.getElementById('heading').textContent = 'Payment link expired';
+        }
+      }
+
+      async function refresh() {
+        const message = document.getElementById('message');
+        try {
+          const response = await fetch(apiUrl, { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok) {
+            message.textContent = data.error || 'Unable to load this payment link.';
+            if (response.status === 410) {
+              document.getElementById('heading').textContent = 'Payment link expired';
+              document.getElementById('upi-button').hidden = true;
+            }
+            if (response.status === 404 || response.status === 410) clearInterval(refreshTimer);
+            return;
+          }
+
+          const payment = data.payment;
+          const checkout = data.checkout;
+          document.getElementById('reference').textContent = 'Reference ' + payment.reference;
+          document.getElementById('order').textContent = payment.orderId || payment.reference;
+          document.getElementById('amount').textContent =
+            new Intl.NumberFormat('en-IN', {
+              style: 'currency',
+              currency: payment.currency || 'INR',
+              minimumFractionDigits: 2
+            }).format(checkout.amount);
+          document.getElementById('payee').textContent = checkout.payeeName || 'TrustPay';
+          document.getElementById('upi-id').textContent = checkout.payeeUpiId || '—';
+          document.getElementById('expiry').textContent = checkout.expiresAt
+            ? new Date(checkout.expiresAt).toLocaleString()
+            : 'As shown in your UPI app';
+          setStatus(payment.status, data.expired);
+
+          const qrArea = document.getElementById('qr-area');
+          const qr = document.getElementById('qr');
+          qrArea.hidden = !data.qrCode || data.expired || terminalStatuses.has(payment.status);
+          if (data.qrCode) qr.src = data.qrCode;
+
+          const upiButton = document.getElementById('upi-button');
+          upiButton.hidden = !checkout.upiString || data.expired ||
+            terminalStatuses.has(payment.status);
+          if (!upiButton.hidden) upiButton.href = checkout.upiString;
+
+          const gatewayButton = document.getElementById('gateway-button');
+          gatewayButton.hidden = !checkout.checkoutUrl || data.expired ||
+            terminalStatuses.has(payment.status);
+          if (!gatewayButton.hidden) gatewayButton.href = checkout.checkoutUrl;
+
+          const returnButton = document.getElementById('return-button');
+          returnButton.hidden = !data.returnUrl || payment.status !== 'succeeded';
+          if (!returnButton.hidden) returnButton.href = data.returnUrl;
+
+          const warning = document.getElementById('amount-warning');
+          warning.hidden = !data.amountMismatch;
+          if (data.amountMismatch) {
+            warning.textContent = 'The UPI amount (' +
+              new Intl.NumberFormat('en-IN', { style: 'currency', currency: payment.currency }).format(checkout.amount) +
+              ') differs from your original order amount (' +
+              new Intl.NumberFormat('en-IN', { style: 'currency', currency: payment.currency }).format(payment.amount) +
+              '). Pay only if you agree to the exact amount shown above.';
+          }
+          message.textContent = data.expired && payment.status === 'pending'
+            ? 'This payment request has expired. Do not send a payment.'
+            : '';
+          if (terminalStatuses.has(payment.status)) clearInterval(refreshTimer);
+        } catch (error) {
+          message.textContent = 'Could not refresh payment status. Check your connection and try again.';
+        }
+      }
+
+      document.getElementById('refresh').addEventListener('click', refresh);
+      refresh();
+      refreshTimer = setInterval(refresh, 6000);
+    }());
+  </script>
+</body>
+</html>

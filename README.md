@@ -74,6 +74,8 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `POST /api/payments`
 - `GET /api/payments/:id`
 - `PATCH /api/payments/:id/status`
+- `GET /checkout/:token`
+- `GET /api/checkout/:token`
 - `POST /api/payouts`
 - `GET /api/payouts`
 - `GET   /api/payouts/:id`
@@ -247,7 +249,15 @@ Send this to `POST /api/admin/gateways` as an admin. The
 payin request must use INR, include payer details, and use an HTTPS `returnUrl`.
 The response contains the created payment record, its `pending` status, and the
 provider's `gatewayResponse` (including any checkout URL returned by the
-provider).
+provider), plus a `checkoutUrl` for UltraPay's hosted checkout page. Open that
+URL to show the provider UPI QR, exact payable amount, UPI-app link, expiry,
+and payment status. Set `PUBLIC_BASE_URL` to the public HTTPS origin of this
+API when it is behind a reverse proxy; otherwise the request host is used to
+build the URL. The checkout link is a signed, read-only capability and expires
+with the TrustPay checkout (up to 24 hours if the provider omits an expiry).
+The page polls the saved payment status; it does not independently verify UPI
+transfers. Update the payment record only after verifying the result with
+TrustPay.
 Use `GET /api/payin/request/:id` to check the status. References must be
 unique; amounts must be positive with at most two decimal places. If supplied,
 the gateway account must be enabled and configured for payin.
