@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const gatewayService = require('../gateway/service');
 const paymentService = require('../payment/service');
+const merchantRepository = require('../merchant/repository');
 
 const allowedFields = new Set([
   'amount',
@@ -153,4 +154,37 @@ exports.createForPublicUser = async (merchantId, payinMinAmount, input, requestC
       ? new URL('/api/user-payin/return', baseUrl.origin).toString()
       : input.returnUrl
   }, requestContext);
+};
+
+exports.getPublicMerchantDetails = async (merchantCode) => {
+  if (typeof merchantCode !== 'string' || !merchantCode.trim() ||
+      merchantCode.trim().length > 40) {
+    invalid('Merchant code is invalid');
+  }
+
+  const merchant = await merchantRepository.findPublicPayinMerchantByCode(merchantCode.trim());
+  if (!merchant || merchant.status !== 'active') {
+    invalid('Merchant not found or inactive', 404);
+  }
+  if (!merchant.payin_enabled) {
+    invalid('Payin is disabled for this merchant', 403);
+  }
+
+  const gatewayAccount = await gatewayService.getMerchantTrustpayPayinAccount(merchant.id);
+  return {
+    merchant: {
+      code: merchant.merchant_code,
+      name: merchant.company_name || merchant.merchant_code
+    },
+    payin: {
+      currency: 'INR',
+      method: gatewayAccount.method,
+      minimumAmount: merchant.payin_min_amount === null
+        ? null
+        : Number(merchant.payin_min_amount),
+      maximumAmount: merchant.payin_max_amount === null
+        ? null
+        : Number(merchant.payin_max_amount)
+    }
+  };
 };

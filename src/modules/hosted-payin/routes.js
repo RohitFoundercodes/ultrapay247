@@ -5,6 +5,8 @@ const publicMerchantAuth = require('../../middlewares/public-merchant-auth');
 const requirePayin = require('../../middlewares/require-payin');
 
 router.get('/return', controller.returnPage);
+router.get('/test/:merchantCode/details', controller.testMerchantDetails);
+router.get('/test/:merchantCode', controller.testPage);
 
 router.use((req, res, next) => {
   if (req.headers.authorization) {

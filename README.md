@@ -298,6 +298,16 @@ You may optionally provide transaction details:
 Customer phone numbers must be a 10-digit Indian mobile number starting with
 6-9, optionally prefixed with `+91`.
 
+#### Hosted pay-in test page
+
+Open `https://your-api-domain/api/user-payin/test/MCH0001`, replacing
+`MCH0001` with the merchant code. The page loads the merchant's public name,
+enabled payment method, and configured amount limits; it has only an amount
+input. Creating a pay-in sends that amount and merchant code to the same
+`POST /api/user-payin` flow. The backend generates the other transaction
+details and returns a hosted checkout link. The merchant must be active, have
+pay-ins enabled, and have an enabled TrustPay24 UPI gateway assignment.
+
 The response contains the generated reference and hosted `paymentUrl`, along
 with the generated order ID, selected gateway account and method, amount,
 status, expiry, and generated customer details. Redirect the user to

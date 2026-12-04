@@ -523,7 +523,8 @@ exports.findByCodeAndTokenHash = async (merchantCode, tokenHash) => {
 
 exports.findPublicPayinMerchantByCode = async (merchantCode) => {
   const [rows] = await db.query(
-    `SELECT m.id, m.status, d.merchant_code, d.payin_enabled, d.payin_min_amount
+    `SELECT m.id, m.status, d.merchant_code, d.company_name, d.payin_enabled,
+      d.payin_min_amount, d.payin_max_amount
      FROM merchants m
      JOIN merchant_details d ON d.merchant_id=m.id
      WHERE d.merchant_code=?`,
