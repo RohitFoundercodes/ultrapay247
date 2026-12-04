@@ -3,59 +3,438 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
-  <title>Pay-in API test</title>
+  <meta name="theme-color" content="#f4f3ff">
+  <title>Paying Intent</title>
   <style>
-    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f5f7fb; }
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #10152b;
+      background: #f4f3ff;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; }
-    main { width: min(100%, 480px); overflow: hidden; border: 1px solid #e5e9f2; border-radius: 22px; background: #fff; box-shadow: 0 18px 55px #25365a12; }
-    header { padding: 25px 28px 20px; border-bottom: 1px solid #edf0f5; }
-    .brand { display: flex; align-items: center; gap: 10px; color: #59667b; font-size: 13px; font-weight: 650; }
-    .mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; color: #fff; background: #315be8; font-weight: 800; }
-    h1 { margin: 22px 0 4px; font-size: 22px; letter-spacing: -.025em; }
-    .subtle { margin: 0; color: #748096; font-size: 13px; }
-    .content { padding: 22px 28px 27px; }
-    .details { display: grid; gap: 12px; margin: 0 0 21px; padding: 15px; border-radius: 12px; background: #f7f8fb; }
-    .detail { display: flex; justify-content: space-between; gap: 14px; font-size: 12px; }
-    .detail span:first-child { color: #748096; }
-    .detail span:last-child { overflow-wrap: anywhere; text-align: right; font-weight: 600; }
-    label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 650; }
-    input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #dfe5ef; border-radius: 10px; color: inherit; background: #fff; font: inherit; font-size: 15px; }
-    input:focus { outline: 3px solid #315be82a; border-color: #315be8; }
-    .button { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; margin-top: 15px; padding: 10px 14px; border: 0; border-radius: 11px; color: #fff; background: #315be8; font: inherit; font-size: 14px; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; }
-    .button:disabled { opacity: .6; cursor: wait; }
-    .button.secondary { border: 1px solid #e3e8f1; color: #26334c; background: #fff; }
-    #message { min-height: 18px; margin: 14px 0 0; color: #748096; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 14px 16px 36px;
+      background: #f4f3ff;
+    }
+
+    .page { width: min(100%, 336px); margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 10px;
+      padding: 0 0 0 0;
+    }
+
+    .brand {
+      color: #10152b;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: -.02em;
+    }
+
+    .secure-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #201cff;
+      font-size: 8px;
+      font-weight: 650;
+    }
+
+    .secure-label svg { width: 11px; height: 11px; }
+
+    .link-card,
+    .amount-card,
+    .bottom-note {
+      border: 1px solid #e0e3f0;
+      background: #fff;
+      box-shadow: 0 8px 20px rgb(34 39 88 / 5%);
+    }
+
+    .link-card {
+      display: flex;
+      min-height: 57px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 9px 13px;
+      border-radius: 12px;
+    }
+
+    .icon-bubble {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 50%;
+      color: #201cff;
+      background: #e9e8ff;
+    }
+
+    .icon-bubble svg { width: 18px; height: 18px; }
+
+    .link-copy { min-width: 0; flex: 1; }
+
+    .link-copy strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .link-copy p {
+      margin: 0;
+      color: #747c95;
+      font-size: 8px;
+      line-height: 1.4;
+    }
+
+    .ssl-badge {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      color: #201cff;
+      background: #e9e8ff;
+      font-size: 7px;
+      font-weight: 700;
+    }
+
+    .ssl-badge svg { width: 10px; height: 10px; }
+
+    .amount-card {
+      padding: 10px 19px 22px;
+      border-radius: 16px;
+      box-shadow: 0 9px 22px rgb(34 39 88 / 7%);
+    }
+
+    .card-icon {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      margin: 0 auto 6px;
+      border-radius: 50%;
+      color: #201cff;
+      background: #e9e8ff;
+    }
+
+    .card-icon svg { width: 19px; height: 19px; }
+
+    h1 {
+      margin: 0;
+      color: #10152b;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -.025em;
+      text-align: center;
+    }
+
+    .intro {
+      margin: 7px 0 14px;
+      color: #747c95;
+      font-size: 8px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 8px;
+      font-weight: 650;
+    }
+
+    .amount-input {
+      display: flex;
+      min-height: 37px;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      border: 1px solid #dfe3ef;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .amount-input:focus-within {
+      border-color: #201cff;
+      outline: 3px solid rgb(32 28 255 / 12%);
+    }
+
+    .currency {
+      color: #201cff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      height: 35px;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      color: #20243a;
+      background: transparent;
+      font: inherit;
+      font-size: 11px;
+    }
+
+    input::placeholder { color: #7d8499; opacity: 1; }
+
+    .decimal {
+      color: #363b53;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .amount-tip {
+      display: flex;
+      min-height: 30px;
+      align-items: center;
+      gap: 7px;
+      margin: 7px 0 9px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      color: #201cff;
+      background: #e9e8ff;
+      font-size: 7px;
+      line-height: 1.4;
+    }
+
+    .amount-tip svg { width: 15px; height: 15px; flex: 0 0 auto; }
+
+    .steps {
+      margin: 0;
+      padding: 8px 8px 9px;
+      border: 1px solid #aeb5c9;
+      border-radius: 8px;
+    }
+
+    .steps h2 {
+      margin: 0 0 8px;
+      color: #201cff;
+      font-size: 8px;
+      font-weight: 750;
+    }
+
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .step + .step { margin-top: 7px; }
+
+    .step-number {
+      display: grid;
+      width: 13px;
+      height: 13px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 50%;
+      color: #6f7690;
+      background: #e7e9f1;
+      font-size: 7px;
+      font-weight: 700;
+    }
+
+    .step:first-of-type .step-number {
+      color: #fff;
+      background: #201cff;
+    }
+
+    .step strong {
+      display: block;
+      margin: 0 0 2px;
+      font-size: 7px;
+      font-weight: 700;
+    }
+
+    .step p {
+      margin: 0;
+      color: #747c95;
+      font-size: 7px;
+      line-height: 1.35;
+    }
+
+    .button {
+      display: flex;
+      width: 100%;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 11px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 10px;
+      color: #fff;
+      background: #201cff;
+      box-shadow: 0 7px 14px rgb(32 28 255 / 22%);
+      font: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .button:hover { background: #1713e8; }
+    .button:focus-visible { outline: 3px solid rgb(32 28 255 / 28%); outline-offset: 2px; }
+    .button:disabled { opacity: .65; cursor: wait; }
+    .button svg { width: 15px; height: 15px; }
+
+    #message {
+      margin: 9px 0 0;
+      color: #747c95;
+      font-size: 10px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
     #message.error { color: #be3946; }
+
+    .bottom-note {
+      display: flex;
+      min-height: 37px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      color: #58617b;
+      font-size: 9px;
+      text-align: center;
+    }
+
+    .bottom-note svg { width: 13px; height: 13px; flex: 0 0 auto; color: #201cff; }
+
     [hidden] { display: none !important; }
-    footer { padding: 14px 28px; border-top: 1px solid #edf0f5; color: #8791a3; font-size: 11px; text-align: center; }
-    @media (max-width: 420px) { header { padding: 21px 20px 17px; } .content { padding: 19px 20px 23px; } footer { padding: 13px 20px; } }
+
+    @media (max-width: 360px) {
+      body { padding-right: 12px; padding-left: 12px; }
+      .page { width: 100%; }
+      .amount-card { padding-right: 16px; padding-left: 16px; }
+      .ssl-badge { padding-right: 6px; padding-left: 6px; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <header>
-      <div class="brand"><span class="mark">U</span> Pay-in API test</div>
-      <h1 id="heading">Loading merchant…</h1>
-      <p class="subtle" id="merchant-code"></p>
+  <main class="page">
+    <header class="topbar">
+      <strong class="brand">Paying Intent</strong>
+      <span class="secure-label">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 2.5 16 5v4.2c0 3.8-2.6 6.4-6 8.3-3.4-1.9-6-4.5-6-8.3V5l6-2.5Z" stroke="currentColor" stroke-width="1.7" />
+          <path d="m7.4 9.8 1.7 1.7 3.6-3.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        100% Secure
+      </span>
     </header>
-    <section class="content">
-      <div class="details" id="merchant-details" hidden>
-        <div class="detail"><span>Payment method</span><span id="method"></span></div>
-        <div class="detail"><span>Minimum amount</span><span id="minimum"></span></div>
-        <div class="detail"><span>Maximum amount</span><span id="maximum"></span></div>
+
+    <section class="link-card" aria-label="Secure payment link">
+      <span class="icon-bubble" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M9.8 14.2 14.2 9.8M8.2 15.8l-1.1 1.1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M15.8 8.2l1.1-1.1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(1 1)" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </span>
+      <div class="link-copy">
+        <strong>Secure Payment Link</strong>
+        <p>Enter details to generate a secure payment link</p>
       </div>
+      <span class="ssl-badge">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 1.8 13 4v3.5c0 3.1-2.1 5.2-5 6.7-2.9-1.5-5-3.6-5-6.7V4l5-2.2Z" stroke="currentColor" stroke-width="1.5" />
+          <path d="m5.9 7.8 1.4 1.4 2.8-2.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        SSL Secured
+      </span>
+    </section>
+
+    <section class="amount-card">
+      <span class="card-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="2.5" y="5" width="19" height="14" rx="2.2" stroke="currentColor" stroke-width="1.8" />
+          <path d="M3.5 9h17" stroke="currentColor" stroke-width="1.8" />
+        </svg>
+      </span>
+      <h1>Enter Amount</h1>
+      <p class="intro">Enter the amount to collect from your customer</p>
+
       <form id="payin-form" hidden>
-        <label for="amount">Amount (INR)</label>
-        <input id="amount" name="amount" type="number" inputmode="decimal"
-          min="0.01" step="0.01" required autocomplete="off">
-        <button class="button" id="submit" type="submit">Create pay-in</button>
+        <label for="amount">Amount (₹)</label>
+        <div class="amount-input">
+          <span class="currency" aria-hidden="true">₹</span>
+          <input id="amount" name="amount" type="number" inputmode="decimal"
+            min="0.01" step="0.01" required autocomplete="off" placeholder="Enter amount">
+          <span class="decimal" aria-hidden="true">.00</span>
+        </div>
+        <p class="amount-tip">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" fill="currentColor" />
+            <path d="M10 8.8v4M10 6.2h.01" stroke="#fff" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          Please enter the exact amount you want to collect.
+        </p>
+
+        <section class="steps" aria-label="What happens next">
+          <h2>What happens next?</h2>
+          <div class="step">
+            <span class="step-number">1</span>
+            <div>
+              <strong>You'll get a payment link</strong>
+              <p>We'll create a secure payment link instantly</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-number">2</span>
+            <div>
+              <strong>Share with your customer</strong>
+              <p>Share the link via any messaging app</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="step-number">3</span>
+            <div>
+              <strong>Get paid securely</strong>
+              <p>Customer pays and you receive the payment</p>
+            </div>
+          </div>
+        </section>
+
+        <button class="button" id="submit" type="submit">
+          Generate Payment Link
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
       </form>
+
       <p id="message" role="status" aria-live="polite">Loading merchant details…</p>
     </section>
-    <footer>Only the amount is entered here. Customer and payment details are managed by the API.</footer>
+
+    <footer class="bottom-note">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M10 2.5 16 5v4.2c0 3.8-2.6 6.4-6 8.3-3.4-1.9-6-4.5-6-8.3V5l6-2.5Z" stroke="currentColor" stroke-width="1.6" />
+        <path d="m7.4 9.8 1.7 1.7 3.6-3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      Your payment link is 100% secure and encrypted
+    </footer>
   </main>
+
   <script>
     (function () {
       const pathParts = window.location.pathname.split('/').filter(Boolean);
@@ -65,14 +444,6 @@
       const message = document.getElementById('message');
       const form = document.getElementById('payin-form');
       const button = document.getElementById('submit');
-
-      function money(value) {
-        return value === null
-          ? 'Not configured'
-          : new Intl.NumberFormat('en-IN', {
-            style: 'currency', currency: 'INR', maximumFractionDigits: 2
-          }).format(value);
-      }
 
       async function loadMerchant() {
         try {
@@ -88,24 +459,18 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Unable to load merchant details.');
 
-        document.getElementById('heading').textContent = data.merchant.name;
-        document.getElementById('merchant-code').textContent =
-          'Merchant code: ' + data.merchant.code;
-        document.getElementById('method').textContent = data.payin.method;
-        document.getElementById('minimum').textContent = money(data.payin.minimumAmount);
-        document.getElementById('maximum').textContent = money(data.payin.maximumAmount);
         const amount = document.getElementById('amount');
         if (data.payin.minimumAmount !== null) amount.min = data.payin.minimumAmount;
         if (data.payin.maximumAmount !== null) amount.max = data.payin.maximumAmount;
-        document.getElementById('merchant-details').hidden = false;
         form.hidden = false;
-        message.textContent = 'Enter an amount to create a hosted pay-in checkout.';
+        message.hidden = true;
       }
 
       form.addEventListener('submit', async function (event) {
         event.preventDefault();
+        message.hidden = false;
         message.className = '';
-        message.textContent = 'Creating pay-in…';
+        message.textContent = 'Creating payment link…';
         button.disabled = true;
         try {
           const response = await fetch('/api/user-payin', {
@@ -133,7 +498,7 @@
       });
 
       loadMerchant().catch(function (error) {
-        document.getElementById('heading').textContent = 'Merchant unavailable';
+        message.hidden = false;
         message.className = 'error';
         message.textContent = error.message;
       });
