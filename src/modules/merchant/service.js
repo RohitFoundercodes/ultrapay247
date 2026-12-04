@@ -195,6 +195,9 @@ function presentFullProfile(row) {
     ...present(row),
     payinHistory: Boolean(row.payin_history),
     payoutHistory: Boolean(row.payout_history),
+    payinTestUrl: row.merchant_code
+      ? `/api/user-payin/test/${encodeURIComponent(row.merchant_code)}`
+      : null,
     panelUrl: merchantPanelUrl,
     bankName: row.bank_name || null,
     ifsc: row.ifsc || null,
