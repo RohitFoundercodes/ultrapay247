@@ -52,8 +52,6 @@
           min="0.01" step="0.01" required autocomplete="off">
         <button class="button" id="submit" type="submit">Create pay-in</button>
       </form>
-      <a class="button secondary" id="payment-link" target="_blank"
-        rel="noopener noreferrer" hidden>Open hosted checkout</a>
       <p id="message" role="status" aria-live="polite">Loading merchant details…</p>
     </section>
     <footer>Only the amount is entered here. Customer and payment details are managed by the API.</footer>
@@ -109,7 +107,6 @@
         message.className = '';
         message.textContent = 'Creating pay-in…';
         button.disabled = true;
-        document.getElementById('payment-link').hidden = true;
         try {
           const response = await fetch('/api/user-payin', {
             method: 'POST',
@@ -125,11 +122,8 @@
           if (!payment || typeof payment.paymentUrl !== 'string') {
             throw new Error('The API response did not include a checkout URL.');
           }
-          const paymentLink = document.getElementById('payment-link');
-          paymentLink.href = payment.paymentUrl;
-          paymentLink.hidden = false;
-          message.textContent = 'Pay-in created: ' + payment.reference +
-            ' · ' + money(payment.amount) + ' · ' + payment.status;
+          message.textContent = 'Pay-in created. Redirecting to hosted checkout…';
+          window.location.assign(payment.paymentUrl);
         } catch (error) {
           message.className = 'error';
           message.textContent = error.message;
