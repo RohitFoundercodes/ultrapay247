@@ -6,6 +6,7 @@ const { generate } = require('../../utils/jwt');
 const { toKolkataIso } = require('../../utils/time');
 const gatewayService = require('../gateway/service');
 const merchantPanelUrl = process.env.MERCHANT_PANEL_URL || 'https://ultrapay247merchant.vercel.app';
+const merchantPayinUrl = process.env.MERCHANT_PAYIN_URL || null;
 
 function invalid(message) {
   const error = new Error(message);
@@ -195,10 +196,8 @@ function presentFullProfile(row) {
     ...present(row),
     payinHistory: Boolean(row.payin_history),
     payoutHistory: Boolean(row.payout_history),
-    payinTestUrl: row.merchant_code
-      ? `/api/user-payin/test/${encodeURIComponent(row.merchant_code)}`
-      : null,
     panelUrl: merchantPanelUrl,
+    payinUrl: merchantPayinUrl,
     bankName: row.bank_name || null,
     ifsc: row.ifsc || null,
     accountNumber: row.account_number_encrypted
