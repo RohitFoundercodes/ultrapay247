@@ -8,7 +8,7 @@ exports.create = async (req, res, next) => {
     };
     const result = req.publicUserPayin
       ? await service.createForPublicUser(
-        req.user.id, req.user.payinMinAmount, requestContext
+        req.user.id, req.user.payinMinAmount, req.body, requestContext
       )
       : await service.create(req.user.id, req.body, requestContext);
     res.status(201).json(result);

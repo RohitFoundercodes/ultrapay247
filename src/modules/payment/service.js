@@ -32,8 +32,8 @@ function normalizeTrustpay24Request(data, account, reference, description, curre
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 150) {
     fail('Payer name is required and must be at most 150 characters');
   }
-  if (typeof phone !== 'string' || !/^\+?[0-9]{8,15}$/.test(phone.trim())) {
-    fail('Payer phone must contain 8-15 digits, optionally prefixed with +');
+  if (typeof phone !== 'string' || !/^(?:\+91)?[6-9][0-9]{9}$/.test(phone.trim())) {
+    fail('Payer phone must be a 10-digit Indian mobile number starting with 6-9, optionally prefixed with +91');
   }
 
   if (typeof data.returnUrl !== 'string' || !data.returnUrl.trim() ||

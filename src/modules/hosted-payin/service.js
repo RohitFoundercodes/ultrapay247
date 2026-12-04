@@ -56,8 +56,8 @@ exports.create = async (merchantId, input, requestContext) => {
     name: requiredString(input.customer.name, 'Customer name', 150),
     phone: requiredString(input.customer.phone, 'Customer phone', 20)
   };
-  if (!/^\+?[0-9]{8,15}$/.test(customer.phone)) {
-    invalid('Customer phone must contain 8-15 digits, optionally prefixed with +');
+  if (!/^(?:\+91)?[6-9][0-9]{9}$/.test(customer.phone)) {
+    invalid('Customer phone must be a 10-digit Indian mobile number starting with 6-9, optionally prefixed with +91');
   }
   customer.email = optionalString(input.customer.email, 'Customer email', 150);
   if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
@@ -104,12 +104,33 @@ exports.create = async (merchantId, input, requestContext) => {
   };
 };
 
-exports.createForPublicUser = async (merchantId, payinMinAmount, requestContext) => {
-  const amount = Number(payinMinAmount);
-  if (payinMinAmount === null || payinMinAmount === undefined ||
-      !Number.isFinite(amount) || amount <= 0 ||
-      Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
-    invalid('A positive merchant payin minimum amount must be configured', 409);
+exports.createForPublicUser = async (merchantId, payinMinAmount, input, requestContext) => {
+  if (input === undefined) input = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    invalid('A payin request object is required');
+  }
+
+  let amount = input.amount;
+  if (amount === undefined) {
+    amount = Number(payinMinAmount);
+    if (payinMinAmount === null || payinMinAmount === undefined ||
+        !Number.isFinite(amount) || amount <= 0 ||
+        Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
+      invalid('A positive merchant payin minimum amount must be configured when amount is omitted', 409);
+    }
+  }
+
+  const defaultCustomer = {
+    name: 'Guest Customer',
+    phone: String(crypto.randomInt(6000000000, 10000000000))
+  };
+  let customer = defaultCustomer;
+  if (input.customer !== undefined) {
+    if (!input.customer || typeof input.customer !== 'object' ||
+        Array.isArray(input.customer)) {
+      invalid('Customer details must be an object');
+    }
+    customer = { ...defaultCustomer, ...input.customer };
   }
 
   const configuredBaseUrl = process.env.PUBLIC_BASE_URL ||
@@ -125,11 +146,11 @@ exports.createForPublicUser = async (merchantId, payinMinAmount, requestContext)
   }
 
   return exports.create(merchantId, {
+    ...input,
     amount,
-    customer: {
-      name: 'Guest Customer',
-      phone: String(crypto.randomInt(1000000000, 9999999999))
-    },
-    returnUrl: new URL('/api/user-payin/return', baseUrl.origin).toString()
+    customer,
+    returnUrl: input.returnUrl === undefined
+      ? new URL('/api/user-payin/return', baseUrl.origin).toString()
+      : input.returnUrl
   }, requestContext);
 };
