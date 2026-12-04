@@ -529,7 +529,8 @@ never returned. `X-Merchant-Id` and `X-Merchant-Token` credentials cannot be
 used for this endpoint. Admin tokens are rejected by merchant-authenticated
 APIs. Merchant JWTs are issued only for active merchant accounts; invalid
 credentials and inactive accounts receive the same `401 Invalid credentials`
-response. The profile includes `payinUrl`, configured with `MERCHANT_PAYIN_URL`.
+response. The profile includes `payinUrl`, formed by appending that merchant's
+code to the `MERCHANT_PAYIN_URL` base URL.
 
 Login requests may include a stable client-generated `deviceId` and a
 `deviceName` (both are optional, but must be sent together). Successful logins
@@ -661,7 +662,7 @@ DB_PASS=your_password
 DB_NAME=ultrapay
 JWT_SECRET=replace-with-a-long-random-secret
 MERCHANT_DATA_KEY=replace-with-64-hex-characters
-MERCHANT_PAYIN_URL=https://backend.ultrapay247.com/api/user-payin/test/MRC_6BF5720F656BFD81F8E03198
+MERCHANT_PAYIN_URL=https://backend.ultrapay247.com/api/user-payin/test
 ```
 
 Generate `MERCHANT_DATA_KEY` with
