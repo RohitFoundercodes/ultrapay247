@@ -434,7 +434,9 @@ the gateway account must be enabled and configured for payin.
 List the merchant's payins with `GET /api/payin/request`. The response contains
 filtered dashboard stats (`totalPayin`, `todayPayin`, `successfulPayin`,
 `pendingPayin`, `failedPayin`, and `totalCommission`), transactions, pagination,
-and active filters. Merchant payout listing with `GET /api/payouts` returns the
+and active filters. `totalPayin` and `todayPayin` sum succeeded and failed
+transactions only; `totalCommission` includes succeeded transactions only.
+Merchant payout listing with `GET /api/payouts` returns the
 equivalent payout stats (`totalPayout`, `todayPayout`, `successfulPayout`,
 `pendingPayout`, `failedPayout`, and `totalCommission`).
 

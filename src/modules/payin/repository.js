@@ -100,12 +100,15 @@ exports.stats = async (filters) => {
   const { where, values } = buildWhere(filters);
   const [rows] = await db.query(
     `SELECT
-      COALESCE(SUM(p.amount), 0) AS total_payin,
+      COALESCE(SUM(CASE WHEN p.status IN ('succeeded', 'failed')
+        THEN p.amount ELSE 0 END), 0) AS total_payin,
       COALESCE(SUM(CASE WHEN p.status='succeeded' THEN p.amount ELSE 0 END), 0) AS successful_payin,
       COALESCE(SUM(CASE WHEN p.status='pending' THEN p.amount ELSE 0 END), 0) AS pending_payin,
       COALESCE(SUM(CASE WHEN p.status='failed' THEN p.amount ELSE 0 END), 0) AS failed_payin,
-      COALESCE(SUM(p.commission_amount), 0) AS total_commission,
-      COALESCE(SUM(CASE WHEN DATE(p.created_at)=CURDATE() THEN p.amount ELSE 0 END), 0) AS today_payin
+      COALESCE(SUM(CASE WHEN p.status='succeeded'
+        THEN p.commission_amount ELSE 0 END), 0) AS total_commission,
+      COALESCE(SUM(CASE WHEN p.status IN ('succeeded', 'failed')
+        AND DATE(p.created_at)=CURDATE() THEN p.amount ELSE 0 END), 0) AS today_payin
      FROM payments p
      LEFT JOIN merchant_details d ON d.merchant_id=p.merchant_id
      ${where}`,
