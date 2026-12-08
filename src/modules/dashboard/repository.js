@@ -35,16 +35,16 @@ exports.getDashboard = async (merchantId, filters) => {
     ),
     db.query(
       `SELECT
-        COALESCE(SUM(CASE WHEN ${payinRange.sql} THEN amount ELSE 0 END), 0) AS total_payin,
         COALESCE(SUM(CASE WHEN status='succeeded' AND ${payinRange.sql}
-          THEN amount ELSE 0 END), 0) AS successful_payin,
-        COALESCE(SUM(CASE WHEN DATE(created_at)=CURDATE() THEN amount ELSE 0 END), 0) AS today_payin,
+          THEN amount ELSE 0 END), 0) AS total_payin,
+        COALESCE(SUM(CASE WHEN status='succeeded' AND DATE(created_at)=CURDATE()
+          THEN amount ELSE 0 END), 0) AS today_payin,
         COALESCE(SUM(CASE WHEN DATE(created_at)=CURDATE()
           AND status='succeeded' AND settlement_status='pending'
           THEN amount ELSE 0 END), 0) AS today_pending_settlement
        FROM payments
        WHERE merchant_id=? AND currency='INR'`,
-      [...payinRange.values, ...payinRange.values, merchantId]
+      [...payinRange.values, merchantId]
     ),
     db.query(
       `SELECT
@@ -83,7 +83,7 @@ exports.getDashboard = async (merchantId, filters) => {
   return {
     walletBalance: walletRows[0][0].wallet_balance,
     totalPayin: payin.total_payin,
-    successfulPayin: payin.successful_payin,
+    successfulPayin: payin.total_payin,
     todayPayin: payin.today_payin,
     todayPendingSettlement:
       Number(payin.today_pending_settlement) + Number(payout.today_pending_settlement),

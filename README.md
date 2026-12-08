@@ -1193,9 +1193,11 @@ GET /api/dashboard?from=2026-11-01&to=2026-11-21
 Authorization: Bearer <merchant-token>
 ```
 
+`todayPayin` and `totalPayin` include only payins with status `succeeded`.
+`successfulPayin` is an explicit alias of the date-filtered `totalPayin`.
+
 The summary includes `currentAmount`, `todayPendingSettlement`, `todayPayin`,
-`totalPayin`, and `successfulPayin` (the successful INR payin amount within the
-selected date range). It also includes `todayImpsPayout`, `totalImpsPayout`,
+`totalPayin`, and `successfulPayin`. It also includes `todayImpsPayout`, `totalImpsPayout`,
 `todayUpiPayout`, `totalUpiPayout`, `todaySelfPayout`, and `totalSelfPayout`,
 plus `todayUncategorizedPayout` and `totalUncategorizedPayout` for payout
 requests without a type.
