@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="UltraPay merchant payin API documentation">
+  <title>UltraPay Payin API</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f4f7fb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; line-height: 1.6; }
+
+    header {
+      padding: 3rem max(1.25rem, calc((100% - 960px) / 2));
+      background: #102a56;
+      color: #fff;
+    }
+
+    header p { max-width: 700px; margin-bottom: 0; color: #d6e2f5; }
+    main { max-width: 960px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section, article { margin: 1rem 0; padding: 1.5rem; border: 1px solid #dce3ee; border-radius: 12px; background: #fff; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); }
+    h2 { margin-top: 0; font-size: 1.4rem; }
+    h3 { margin-bottom: .4rem; font-size: 1.1rem; }
+    p { margin: .5rem 0 1rem; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #edf2f8; }
+    pre { overflow-x: auto; margin: .75rem 0 0; padding: 1rem; border-radius: 8px; background: #111b2e; color: #eef4ff; }
+    .note { padding: .85rem 1rem; border-left: 4px solid #2867c7; background: #edf5ff; }
+    .method { display: inline-block; margin-right: .4rem; padding: .15rem .5rem; border-radius: 5px; background: #e6f4ea; color: #17653a; font-size: .85rem; font-weight: 700; }
+    dl { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: .5rem 1rem; }
+    dt { font-weight: 700; }
+    dd { margin: 0; }
+    @media (max-width: 540px) { dl { grid-template-columns: 1fr; gap: .15rem; } dd { margin-bottom: .6rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Payin API</h1>
+    <p>Integrate UltraPay payin requests and check their status. This documentation page is public; the API endpoints require merchant authentication.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Authentication</h2>
+      <p>Send your merchant code and merchant token with each request, or use a merchant JWT. Keep tokens secret and make API calls over HTTPS.</p>
+      <h3>Merchant token headers</h3>
+      <pre><code>X-Merchant-Id: &lt;your-merchant-code&gt;
+X-Merchant-Token: &lt;your-merchant-token&gt;
+Content-Type: application/json</code></pre>
+      <h3>Or merchant JWT</h3>
+      <pre><code>Authorization: Bearer &lt;merchant-jwt&gt;</code></pre>
+      <p class="note">Opening this documentation does not authenticate you or make payin endpoints public. Create requests also require payins to be enabled for your merchant.</p>
+    </section>
+
+    <section>
+      <h2>Create a payin</h2>
+      <p><span class="method">POST</span><code>/api/payin/request</code></p>
+      <p>Creates a payin request. For TrustPay24, provide an enabled TrustPay24 gateway account and the required UPI payer and return URL details.</p>
+      <pre><code>{
+  "reference": "PAY-10001",
+  "orderId": "ORDER-10001",
+  "amount": 2500.00,
+  "currency": "INR",
+  "gatewayAccountId": 1,
+  "method": "UPI",
+  "payer": {
+    "name": "Asha Kumar",
+    "phone": "9876543210"
+  },
+  "returnUrl": "https://shop.example/orders/10001",
+  "expiresInSec": 900,
+  "narration": "Order 10001"
+}</code></pre>
+      <dl>
+        <dt>reference</dt><dd>Required, unique merchant reference; up to 100 characters.</dd>
+        <dt>orderId</dt><dd>Optional order identifier; up to 100 characters. Defaults to <code>reference</code>.</dd>
+        <dt>amount</dt><dd>Required positive amount with at most two decimal places.</dd>
+        <dt>currency</dt><dd>Optional three-letter currency code.</dd>
+        <dt>gatewayAccountId</dt><dd>Optional enabled payin gateway account ID.</dd>
+        <dt>method / payer / returnUrl</dt><dd>Required for TrustPay24; use the enabled payment method and an HTTPS return URL.</dd>
+      </dl>
+      <h3>Example response</h3>
+      <pre><code>{
+  "id": 123,
+  "reference": "PAY-10001",
+  "order_id": "ORDER-10001",
+  "amount": 2500,
+  "currency": "INR",
+  "status": "pending",
+  "checkoutUrl": "https://backend.example/checkout/&lt;signed-token&gt;"
+}</code></pre>
+    </section>
+
+    <section>
+      <h2>Check payin status</h2>
+      <p><span class="method">GET</span><code>/api/payin/request/:id</code></p>
+      <p>Gets a payin by its numeric database ID. Results are scoped to the authenticated merchant.</p>
+      <pre><code>GET /api/payin/request/123
+X-Merchant-Id: &lt;your-merchant-code&gt;
+X-Merchant-Token: &lt;your-merchant-token&gt;</code></pre>
+    </section>
+
+    <section>
+      <h2>List payins</h2>
+      <p><span class="method">GET</span><code>/api/payin/request</code></p>
+      <p>Lists this merchant's payins. Optional filters include <code>search</code>, <code>provider</code>, <code>status</code>, <code>settlement</code>, <code>from</code>, <code>to</code>, <code>page</code>, and <code>limit</code>.</p>
+      <pre><code>GET /api/payin/request?status=succeeded&amp;page=1&amp;limit=20
+X-Merchant-Id: &lt;your-merchant-code&gt;
+X-Merchant-Token: &lt;your-merchant-token&gt;</code></pre>
+    </section>
+
+    <section>
+      <h2>Find payment by order ID</h2>
+      <p><span class="method">GET</span><code>/api/payments/order/:orderId</code></p>
+      <p>Returns the latest payment attempt for the order ID, scoped to the authenticated merchant.</p>
+      <pre><code>GET /api/payments/order/ORDER-10001
+X-Merchant-Id: &lt;your-merchant-code&gt;
+X-Merchant-Token: &lt;your-merchant-token&gt;</code></pre>
+    </section>
+
+    <section>
+      <h2>Common errors</h2>
+      <dl>
+        <dt>400</dt><dd>Invalid request, amount, reference, or payment parameters.</dd>
+        <dt>401</dt><dd>Merchant authentication is missing or invalid.</dd>
+        <dt>403</dt><dd>Merchant access is denied or payins are disabled.</dd>
+        <dt>404</dt><dd>The requested payment was not found for this merchant.</dd>
+        <dt>409</dt><dd>The reference already exists.</dd>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,4 +1,10 @@
 const repository = require('./docs-repository');
+const path = require('path');
+
+exports.getHtmlDocs = (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'docs.html'));
+};
 
 exports.getApiDocs = async (req, res, next) => {
   try {
