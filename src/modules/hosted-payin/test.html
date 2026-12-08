@@ -74,6 +74,15 @@
           }).format(value);
       }
 
+      function userFacingError(error) {
+        const message = error && error.message ? error.message : String(error || '');
+        if (!/rejected the payin request/i.test(message)) return message;
+        if (/amount is below the minimum for a single pay-in/i.test(message)) {
+          return 'The amount is below the minimum allowed. Please increase the amount and try again.';
+        }
+        return 'We could not create your payment request. Please try again.';
+      }
+
       async function loadMerchant() {
         try {
           merchantCode = decodeURIComponent(encodedMerchantCode);
@@ -126,7 +135,7 @@
           window.location.assign(payment.paymentUrl);
         } catch (error) {
           message.className = 'error';
-          message.textContent = error.message;
+          message.textContent = userFacingError(error);
         } finally {
           button.disabled = false;
         }
@@ -135,7 +144,7 @@
       loadMerchant().catch(function (error) {
         document.getElementById('heading').textContent = 'Merchant unavailable';
         message.className = 'error';
-        message.textContent = error.message;
+        message.textContent = userFacingError(error);
       });
     }());
   </script>
