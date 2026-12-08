@@ -48,6 +48,14 @@ exports.getOne = async (req, res, next) => {
   }
 };
 
+exports.getOneByOrderId = async (req, res, next) => {
+  try {
+    res.json(await service.getOneByOrderId(req.user.id, req.params.orderId));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.updateStatus = async (req, res, next) => {
   try {
     res.json(await service.updateStatus(req.user.id, req.params.id, req.body.status));

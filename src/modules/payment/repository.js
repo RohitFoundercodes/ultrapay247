@@ -96,6 +96,18 @@ exports.getOne = async (merchantId, id) => {
   return rows[0];
 };
 
+exports.getOneByOrderId = async (merchantId, orderId) => {
+  const [rows] = await db.query(
+    `SELECT ${paymentColumns}
+     FROM payments
+     WHERE merchant_id=? AND order_id=?
+     ORDER BY created_at DESC, id DESC
+     LIMIT 1`,
+    [merchantId, orderId]
+  );
+  return rows[0];
+};
+
 exports.getCheckoutById = async (id) => {
   const [rows] = await db.query(
     `SELECT id, reference, order_id, amount, currency, status, updated_at,

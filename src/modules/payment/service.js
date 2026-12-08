@@ -314,6 +314,15 @@ exports.getOne = async (merchantId, id) => {
   return payment;
 };
 
+exports.getOneByOrderId = async (merchantId, orderId) => {
+  if (typeof orderId !== 'string' || !orderId.trim() || orderId.trim().length > 100) {
+    fail('A valid order ID is required');
+  }
+  const payment = await repo.getOneByOrderId(merchantId, orderId.trim());
+  if (!payment) fail('Payment not found', 404);
+  return payment;
+};
+
 exports.updateStatus = async (merchantId, id, status) => {
   if (!allowedStatuses.has(status)) fail('Invalid payment status');
   const payment = await repo.updateStatus(merchantId, id, status);
