@@ -64,6 +64,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `POST /api/payin/request`
 - `GET /api/payin/request`
 - `GET /api/payin/request/:id`
+- `GET /api/payin/docs`
 - `POST /api/user-payin`
 - `GET /api/admin/payout/stats`
 - `GET /api/admin/payout/transactions`
@@ -218,6 +219,8 @@ when the transaction has a matching wallet-ledger posting; payin/payout records
 that have not changed the wallet balance return `null` for those fields.
 
 ## Payin requests
+
+Open `GET /api/payin/docs` for the public merchant integration guide.
 
 Create a payin request with `POST /api/payin/request`. It requires merchant
 authentication and payin to be enabled. The request creates a pending
