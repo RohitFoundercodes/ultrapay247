@@ -1,0 +1,33 @@
+const db = require('../../config/db');
+
+exports.getSpecification = async () => {
+  const [rows] = await db.query(
+    `SELECT specification
+     FROM api_documentation_specs
+     WHERE document_key=?`,
+    ['merchant_payin']
+  );
+  if (!rows.length) {
+    const error = new Error('Payin API documentation specification is not configured');
+    error.status = 500;
+    throw error;
+  }
+
+  let specification = rows[0].specification;
+  if (Buffer.isBuffer(specification)) specification = specification.toString('utf8');
+  if (typeof specification === 'string') {
+    try {
+      specification = JSON.parse(specification);
+    } catch (error) {
+      const parseError = new Error('Stored payin API documentation is invalid JSON');
+      parseError.status = 500;
+      throw parseError;
+    }
+  }
+  if (!specification || typeof specification !== 'object' || Array.isArray(specification)) {
+    const error = new Error('Stored payin API documentation must be a JSON object');
+    error.status = 500;
+    throw error;
+  }
+  return specification;
+};

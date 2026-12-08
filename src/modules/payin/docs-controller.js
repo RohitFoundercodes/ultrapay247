@@ -1,12 +1,20 @@
-const path = require('path');
+const repository = require('./docs-repository');
 
-exports.show = (req, res) => {
-  res.set({
-    'Cache-Control': 'no-cache',
-    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY'
-  });
-  res.sendFile(path.join(__dirname, 'docs.html'));
+exports.getApiDocs = async (req, res, next) => {
+  try {
+    const specification = await repository.getSpecification();
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      merchant: {
+        id: req.user.id,
+        merchantId: req.user.merchantId,
+        name: req.user.name,
+        companyName: req.user.companyName,
+        payinEnabled: req.user.payinEnabled
+      },
+      ...specification
+    });
+  } catch (error) {
+    next(error);
+  }
 };

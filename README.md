@@ -220,7 +220,26 @@ that have not changed the wallet balance return `null` for those fields.
 
 ## Payin requests
 
-Open `GET /api/payin/docs` for the public merchant integration guide.
+`GET /api/payin/docs` requires merchant authentication and returns JSON
+documentation with the authenticated merchant's ID and name, payin endpoints,
+request/response examples, and known error messages.
+The API specification is stored in the `api_documentation_specs` table under
+the `merchant_payin` key. After applying migrations, update that row's
+`specification` JSON to change request/response examples or add error messages;
+the docs endpoint reads the database value on each request.
+
+For example, append a validation message to the payin create endpoint's HTTP
+400 error list:
+
+```sql
+UPDATE api_documentation_specs
+SET specification = JSON_ARRAY_APPEND(
+  specification,
+  '$.endpoints[0].errorResponses[0].messages',
+  'New validation message'
+)
+WHERE document_key = 'merchant_payin';
+```
 
 Create a payin request with `POST /api/payin/request`. It requires merchant
 authentication and payin to be enabled. The request creates a pending
