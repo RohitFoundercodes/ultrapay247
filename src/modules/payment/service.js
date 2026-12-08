@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const repo = require('./repository');
 const gatewayService = require('../gateway/service');
 const createTrustpay24Payin = require('../gateway/trustpay24');
@@ -6,6 +7,18 @@ const QRCode = require('qrcode');
 
 const allowedStatuses = new Set(['pending', 'succeeded', 'failed', 'refunded']);
 const checkoutTokenLifetimeSeconds = 86400;
+
+function generateGatewayCustomer() {
+  const identifier = crypto.randomBytes(8).toString('hex');
+  const phone = `${crypto.randomInt(6, 10)}${String(
+    crypto.randomInt(0, 1000000000)
+  ).padStart(9, '0')}`;
+  return {
+    name: `Customer ${identifier}`,
+    email: `payin-${identifier}@example.com`,
+    phone
+  };
+}
 
 function fail(message, status = 400) {
   const error = new Error(message);
@@ -123,11 +136,15 @@ exports.create = async (merchantId, data, requestContext) => {
   let providerResponse;
   let providerPaymentId = paymentId;
   let checkoutBaseUrl;
+  let originalCustomer = null;
+  let gatewayCustomer = null;
 
   if (gatewayAccount && gatewayAccount.code === 'TRUSTPAY24') {
     const request = normalizeTrustpay24Request(
       data, gatewayAccount, reference, description, currency
     );
+    originalCustomer = request.payer;
+    gatewayCustomer = generateGatewayCustomer();
     const configuredBaseUrl = process.env.PUBLIC_BASE_URL ||
       `${requestContext.protocol}://${requestContext.host}`;
     let parsedBaseUrl;
@@ -145,7 +162,7 @@ exports.create = async (merchantId, data, requestContext) => {
       reference,
       amount: Math.round(amount * 100) / 100,
       method: request.method,
-      payer: request.payer,
+      payer: gatewayCustomer,
       returnUrl: request.returnUrl,
       expiresInSec: request.expiresInSec,
       narration: request.narration
@@ -168,7 +185,12 @@ exports.create = async (merchantId, data, requestContext) => {
       paymentId: providerPaymentId,
       amount: Math.round(amount * 100) / 100,
       currency,
+      customerName: originalCustomer && originalCustomer.name,
+      customerPhone: originalCustomer && originalCustomer.phone,
       customerEmail,
+      gatewayCustomerName: gatewayCustomer && gatewayCustomer.name,
+      gatewayCustomerEmail: gatewayCustomer && gatewayCustomer.email,
+      gatewayCustomerPhone: gatewayCustomer && gatewayCustomer.phone,
       description,
       checkoutData: providerResponse
         ? { gatewayResponse: providerResponse, returnUrl: data.returnUrl.trim() }

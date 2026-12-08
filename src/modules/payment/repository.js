@@ -42,13 +42,15 @@ exports.create = async (data) => {
       `INSERT INTO payments
         (merchant_id, reference, order_id, gateway_account_id, provider_name,
          amount, commission_amount, net_amount, currency, payment_id,
-         customer_email, description, checkout_data)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         customer_name, customer_phone, customer_email, gateway_customer_name,
+         gateway_customer_email, gateway_customer_phone, description, checkout_data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.merchantId, data.reference, data.orderId, data.gatewayAccountId,
         providerName, data.amount, commissionAmount, netAmount, data.currency,
-        data.paymentId, data.customerEmail, data.description,
-        data.checkoutData ? JSON.stringify(data.checkoutData) : null
+        data.paymentId, data.customerName, data.customerPhone, data.customerEmail,
+        data.gatewayCustomerName, data.gatewayCustomerEmail, data.gatewayCustomerPhone,
+        data.description, data.checkoutData ? JSON.stringify(data.checkoutData) : null
       ]
     );
     await notifications.createForAdmins(connection, {

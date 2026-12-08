@@ -72,6 +72,9 @@ function present(row) {
     paymentId: row.payment_id,
     status: row.status,
     settlement: row.settlement_status,
+    settlementRecordId: row.daily_settlement_id
+      ? `ST${String(row.daily_settlement_id).padStart(6, '0')}`
+      : null,
     utr: row.utr,
     updatedAt: row.updated_at ? toKolkataIso(row.updated_at) : null
   };

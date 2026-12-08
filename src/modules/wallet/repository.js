@@ -131,9 +131,10 @@ function merchantTransactionQuery() {
   return `(
     SELECT CONCAT('PAY-', p.id) AS id, p.created_at,
       p.reference AS transaction_id,
-      CASE WHEN p.status='succeeded' THEN 'credit'
-        WHEN p.status='refunded' THEN 'debit' ELSE 'pending' END AS type,
-      'payin' AS source, p.amount, p.commission_amount,
+      CASE WHEN l.id IS NOT NULL THEN l.entry_type ELSE 'pending' END AS type,
+      'payin' AS source,
+      CASE WHEN l.id IS NULL THEN p.amount ELSE l.amount END AS amount,
+      p.commission_amount,
       CASE WHEN l.id IS NULL THEN NULL
         ELSE l.balance_after - CASE
           WHEN l.entry_type='credit' THEN l.amount

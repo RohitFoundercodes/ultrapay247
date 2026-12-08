@@ -24,10 +24,11 @@ function buildWhere(filters) {
     const searchValue = `%${escapedSearch}%`;
     conditions.push(`(
       CONCAT('ST', LPAD(s.id, 6, '0')) LIKE ? ESCAPE '!'
+      OR s.batch_reference LIKE ? ESCAPE '!'
       OR d.merchant_code LIKE ? ESCAPE '!' OR d.company_name LIKE ? ESCAPE '!'
       OR s.utr LIKE ? ESCAPE '!'
     )`);
-    values.push(searchValue, searchValue, searchValue, searchValue);
+    values.push(searchValue, searchValue, searchValue, searchValue, searchValue);
   }
   return {
     where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '',
@@ -47,11 +48,11 @@ function buildDailyWhere(filters, includeStatus = true) {
     values.push(filters.mode);
   }
   if (filters.transactionFrom) {
-    conditions.push('s.created_at>=?');
+    conditions.push('COALESCE(s.transaction_date, DATE(s.created_at))>=?');
     values.push(`${filters.transactionFrom} 00:00:00`);
   }
   if (filters.transactionTo) {
-    conditions.push('s.created_at<DATE_ADD(?, INTERVAL 1 DAY)');
+    conditions.push('COALESCE(s.transaction_date, DATE(s.created_at))<=?');
     values.push(filters.transactionTo);
   }
   if (filters.settlementFrom) {
@@ -67,10 +68,11 @@ function buildDailyWhere(filters, includeStatus = true) {
     const searchValue = `%${escapedSearch}%`;
     conditions.push(`(
       CONCAT('ST', LPAD(s.id, 6, '0')) LIKE ? ESCAPE '!'
+      OR s.batch_reference LIKE ? ESCAPE '!'
       OR d.merchant_code LIKE ? ESCAPE '!' OR d.company_name LIKE ? ESCAPE '!'
       OR s.utr LIKE ? ESCAPE '!'
     )`);
-    values.push(searchValue, searchValue, searchValue, searchValue);
+    values.push(searchValue, searchValue, searchValue, searchValue, searchValue);
   }
   return {
     where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '',
@@ -84,6 +86,8 @@ const joins = `
   JOIN merchant_details d ON d.merchant_id=s.merchant_id
 `;
 const columns = `s.id, DATE_FORMAT(s.settlement_date, '%Y-%m-%d') AS settlement_date,
+  DATE_FORMAT(s.transaction_date, '%Y-%m-%d') AS transaction_date,
+  s.settlement_type, s.batch_reference, s.wallet_ledger_id,
   s.payin_amount, s.charge_amount,
   s.settled_amount, s.mode, s.utr, s.status, s.created_at, s.updated_at,
   d.merchant_code, d.company_name, m.name AS merchant_name`;
@@ -126,16 +130,23 @@ exports.dailyList = async (filters) => {
   const [countResult, rowsResult] = await Promise.all([
     db.query(`SELECT COUNT(*) AS total ${joins} ${where}`, values),
     db.query(
-      `SELECT s.id, DATE_FORMAT(s.created_at, '%Y-%m-%d') AS transaction_date,
+      `SELECT s.id, DATE_FORMAT(
+          COALESCE(s.transaction_date, DATE(s.created_at)), '%Y-%m-%d'
+        ) AS transaction_date,
         DATE_FORMAT(s.settlement_date, '%Y-%m-%d') AS settlement_date,
-        s.payin_amount, s.charge_amount, s.settled_amount, s.mode, s.utr, s.status,
+        s.settlement_type, s.batch_reference, s.wallet_ledger_id,
+        s.payin_amount, s.charge_amount,
+        s.settled_amount, s.mode, s.utr, s.status,
         s.created_at, s.updated_at, d.merchant_code, d.company_name,
         m.name AS merchant_name,
         COALESCE((
           SELECT previous_entry.balance_after
           FROM merchant_wallet_ledger previous_entry
           WHERE previous_entry.merchant_id=s.merchant_id
-            AND previous_entry.created_at<s.created_at
+            AND (
+              (s.wallet_ledger_id IS NOT NULL AND previous_entry.id<s.wallet_ledger_id)
+              OR (s.wallet_ledger_id IS NULL AND previous_entry.created_at<s.created_at)
+            )
           ORDER BY previous_entry.created_at DESC, previous_entry.id DESC LIMIT 1
         ), (
           SELECT first_entry.balance_after - CASE
@@ -149,6 +160,7 @@ exports.dailyList = async (filters) => {
           SELECT SUM(previous.settled_amount)
           FROM merchant_settlements previous
           WHERE previous.merchant_id=s.merchant_id
+            AND previous.settlement_type='manual'
             AND previous.status='settled'
             AND (previous.created_at<s.created_at
               OR (previous.created_at=s.created_at AND previous.id<s.id))
@@ -157,7 +169,10 @@ exports.dailyList = async (filters) => {
           SELECT previous_entry.balance_after
           FROM merchant_wallet_ledger previous_entry
           WHERE previous_entry.merchant_id=s.merchant_id
-            AND previous_entry.created_at<s.created_at
+            AND (
+              (s.wallet_ledger_id IS NOT NULL AND previous_entry.id<s.wallet_ledger_id)
+              OR (s.wallet_ledger_id IS NULL AND previous_entry.created_at<s.created_at)
+            )
           ORDER BY previous_entry.created_at DESC, previous_entry.id DESC LIMIT 1
         ), (
           SELECT first_entry.balance_after - CASE
@@ -171,6 +186,7 @@ exports.dailyList = async (filters) => {
           SELECT SUM(previous.settled_amount)
           FROM merchant_settlements previous
           WHERE previous.merchant_id=s.merchant_id
+            AND previous.settlement_type='manual'
             AND previous.status='settled'
             AND (previous.created_at<s.created_at
               OR (previous.created_at=s.created_at AND previous.id<s.id))
@@ -264,7 +280,7 @@ exports.update = async (id, updates, adminId) => {
   try {
     await connection.beginTransaction();
     const [currentRows] = await connection.query(
-      `SELECT s.status, s.utr, s.mode, s.settlement_date
+      `SELECT s.status, s.utr, s.mode, s.settlement_date, s.settlement_type
        FROM merchant_settlements s WHERE s.id=? FOR UPDATE`,
       [id]
     );
@@ -273,6 +289,11 @@ exports.update = async (id, updates, adminId) => {
       return null;
     }
     const current = currentRows[0];
+    if (current.settlement_type === 'daily_payin') {
+      const error = new Error('Automated wallet settlements cannot be changed');
+      error.status = 409;
+      throw error;
+    }
     const status = updates.status === undefined ? current.status : updates.status;
     const utr = updates.utr === undefined ? current.utr : updates.utr;
     const mode = updates.mode === undefined ? current.mode : updates.mode;

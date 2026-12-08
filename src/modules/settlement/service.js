@@ -3,6 +3,7 @@ const { toKolkataIso } = require('../../utils/time');
 
 const statuses = new Set(['pending', 'processing', 'settled', 'failed']);
 const modes = new Set(['IMPS', 'NEFT', 'RTGS', 'UPI']);
+const filterModes = new Set([...modes, 'WALLET']);
 const maxPageSize = 100;
 const maxExportRows = 10000;
 
@@ -52,7 +53,9 @@ function filtersFrom(query, exportMode = false) {
     : undefined;
   if (search && search.length > 100) invalid('Search must be at most 100 characters');
   if (status && !statuses.has(status)) invalid('Status must be pending, processing, settled, or failed');
-  if (mode && !modes.has(mode)) invalid('Mode must be IMPS, NEFT, RTGS, or UPI');
+  if (mode && !filterModes.has(mode)) {
+    invalid('Mode must be IMPS, NEFT, RTGS, UPI, or WALLET');
+  }
   if (from && to && from > to) invalid('From date cannot be after to date');
 
   const pageValue = queryString(query, 'page');
@@ -97,7 +100,9 @@ function dailyFiltersFrom(query, exportMode = false) {
     : undefined;
   if (search && search.length > 100) invalid('Search must be at most 100 characters');
   if (status && !statuses.has(status)) invalid('Status must be pending, processing, settled, or failed');
-  if (mode && !modes.has(mode)) invalid('Mode must be IMPS, NEFT, RTGS, or UPI');
+  if (mode && !filterModes.has(mode)) {
+    invalid('Mode must be IMPS, NEFT, RTGS, UPI, or WALLET');
+  }
   if (transactionFrom && transactionTo && transactionFrom > transactionTo) {
     invalid('Transaction from date cannot be after transaction to date');
   }
@@ -173,6 +178,11 @@ function present(row) {
     settlementDate: row.settlement_date
       ? String(row.settlement_date).slice(0, 10)
       : null,
+    transactionDate: row.transaction_date
+      ? String(row.transaction_date).slice(0, 10)
+      : null,
+    settlementType: row.settlement_type || 'manual',
+    settlementReference: row.batch_reference || null,
     payinAmount: Number(row.payin_amount),
     charge: Number(row.charge_amount),
     settledAmount: Number(row.settled_amount),
@@ -369,8 +379,10 @@ exports.exportCsv = async (query) => {
   }
   const headers = [
     'Settlement ID', 'Merchant ID', 'Merchant Name', 'Company Name',
-    'Settlement Date', 'Payin Amount (INR)', 'Charge (INR)',
-    'Settled Amount (INR)', 'Mode', 'UTR', 'Status'
+    'Transaction Date', 'Settlement Date', 'Settlement Type',
+    'Settlement Reference',
+    'Payin Amount (INR)', 'Charge (INR)', 'Settled Amount (INR)',
+    'Mode', 'UTR', 'Status'
   ];
   return [
     headers.map(csvCell).join(','),
@@ -378,8 +390,10 @@ exports.exportCsv = async (query) => {
       const item = present(row);
       return [
         item.id, item.merchantId, item.merchantName, item.companyName,
-        item.settlementDate, item.payinAmount, item.charge, item.settledAmount,
-        item.mode, item.utr, item.status
+        item.transactionDate, item.settlementDate, item.settlementType,
+        item.settlementReference,
+        item.payinAmount, item.charge, item.settledAmount, item.mode, item.utr,
+        item.status
       ].map(csvCell).join(',');
     })
   ].join('\r\n');
@@ -393,9 +407,10 @@ exports.exportDailyCsv = async (query) => {
   }
   const headers = [
     'Settlement ID', 'Merchant ID', 'Company Name', 'Transaction Date',
-    'Settlement Date', 'Payin Amount (INR)', 'Charge (INR)',
-    'Settled Amount (INR)', 'Opening Balance (INR)', 'Closing Balance (INR)',
-    'Status'
+    'Settlement Date', 'Settlement Type', 'Settlement Reference',
+    'Payin Amount (INR)',
+    'Charge (INR)', 'Settled Amount (INR)', 'Opening Balance (INR)',
+    'Closing Balance (INR)', 'Status'
   ];
   return [
     headers.map(csvCell).join(','),
@@ -403,8 +418,9 @@ exports.exportDailyCsv = async (query) => {
       const item = presentDailyRow(row);
       return [
         item.id, item.merchantId, item.companyName, item.transactionDate,
-        item.settlementDate, item.payinAmount, item.charge, item.settledAmount,
-        item.openingBalance, item.closingBalance, item.status
+        item.settlementDate, item.settlementType, item.settlementReference,
+        item.payinAmount, item.charge,
+        item.settledAmount, item.openingBalance, item.closingBalance, item.status
       ].map(csvCell).join(',');
     })
   ].join('\r\n');

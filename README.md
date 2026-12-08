@@ -161,17 +161,29 @@ payin amount, optional charge, and optional mode:
 }
 ```
 
-The settled amount is calculated as payin amount minus charge. A record created
-as `settled` must include its settlement date and UTR. Update the status and
-settlement metadata with `PATCH /api/admin/settlements/:settlementId/status`;
-settling a record requires a UTR.
+The settled amount is calculated as payin amount minus charge. A manual record
+created as `settled` must include its settlement date and UTR. Update the status
+and settlement metadata with `PATCH /api/admin/settlements/:settlementId/status`;
+settling a manual record requires a UTR.
 
 The daily settlement report returns transaction/settlement dates, payin amount,
 charge, settled amount, and opening/closing balances. It accepts `search`,
 `mode`, `status`, `transactionFrom`, `transactionTo`, `settlementFrom`,
 `settlementTo`, `page`, and `limit`. Its balances are derived from the initial
-merchant ledger balance and earlier settled records; the report does not post
-wallet transactions or initiate bank transfers.
+merchant ledger balance and earlier settled records.
+
+Starting with the date the daily-settlement migration is applied, the server
+settles successful INR payins from each completed transaction day at 11:00 AM
+Asia/Kolkata time. The merchant receives the payin amount after its commission;
+each processed merchant/date batch creates one wallet credit and a
+`daily_payin` settlement-history entry. Payins are marked settled and linked to
+their history record in the admin payin history. Payins that become successful
+after a batch are included in a later follow-up batch. The job catches up
+eligible days after downtime, but does not backfill dates before activation.
+If a payin is refunded after settlement, its wallet credit remains unchanged.
+The API process must be running for scheduled settlement; database locking and
+unique batch references prevent duplicate credits when multiple API instances
+are running.
 
 For local development, seed one sample settlement (shown by both settlement
 list APIs) after migrations have run and merchant `MCH0001` exists. The script
@@ -252,6 +264,9 @@ TrustPay24 credentials are not stored in the gateway account.
 
 Send this to `POST /api/admin/gateways` as an admin. The
 payin request must use INR, include payer details, and use an HTTPS `returnUrl`.
+TrustPay24 receives generated customer name, email, and phone values rather than
+the supplied payer details. The original customer values and generated gateway
+values are stored separately with the payment.
 The response contains the created payment record, its `pending` status, and the
 provider's `gatewayResponse` (including any checkout URL returned by the
 provider), plus a `checkoutUrl` for UltraPay's hosted checkout page. Open that

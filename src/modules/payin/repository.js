@@ -59,7 +59,7 @@ const selectColumns = `
   p.id, p.created_at, p.reference, p.order_id, p.gateway_account_id,
   d.merchant_code AS merchant_id, d.company_name, p.provider_name,
   p.amount, p.commission_amount, p.net_amount, p.payment_id,
-  p.status, p.settlement_status, p.utr, p.updated_at
+  p.status, p.settlement_status, p.daily_settlement_id, p.utr, p.updated_at
 `;
 
 exports.list = async (filters) => {
