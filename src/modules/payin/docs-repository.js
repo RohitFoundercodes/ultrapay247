@@ -2,7 +2,7 @@ const db = require('../../config/db');
 
 exports.getSpecification = async () => {
   const [rows] = await db.query(
-    `SELECT specification
+    `SELECT specification, updated_at
      FROM api_documentation_specs
      WHERE document_key=?`,
     ['merchant_payin']
@@ -29,5 +29,13 @@ exports.getSpecification = async () => {
     error.status = 500;
     throw error;
   }
-  return specification;
+  if (!Array.isArray(specification.apis)) {
+    const error = new Error('Stored payin API documentation must contain an apis array');
+    error.status = 500;
+    throw error;
+  }
+  return {
+    specification,
+    updatedAt: rows[0].updated_at
+  };
 };

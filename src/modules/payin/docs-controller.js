@@ -2,7 +2,14 @@ const repository = require('./docs-repository');
 
 exports.getApiDocs = async (req, res, next) => {
   try {
-    const specification = await repository.getSpecification();
+    const { specification, updatedAt } = await repository.getSpecification();
+    const configuredBaseUrl = process.env.PUBLIC_BASE_URL ||
+      `${req.protocol}://${req.get('host')}`;
+    const baseUrl = new URL(configuredBaseUrl).origin;
+    const apis = specification.apis.map((api) => ({
+      ...api,
+      endpointUrl: new URL(api.endpointUrl, baseUrl).toString()
+    }));
     res.set('Cache-Control', 'no-store');
     res.json({
       merchant: {
@@ -12,7 +19,13 @@ exports.getApiDocs = async (req, res, next) => {
         companyName: req.user.companyName,
         payinEnabled: req.user.payinEnabled
       },
-      ...specification
+      apiStatus: {
+        status: req.user.status,
+        version: specification.version,
+        lastUpdated: updatedAt
+      },
+      authentication: specification.authentication,
+      apis
     });
   } catch (error) {
     next(error);

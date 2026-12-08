@@ -15,7 +15,7 @@ function generateGatewayCustomer() {
   ).padStart(9, '0')}`;
   return {
     name: `Customer ${identifier}`,
-    email: `payin-${identifier}@example.com`,
+    email: `payin-${identifier}@gmail.com`,
     phone
   };
 }

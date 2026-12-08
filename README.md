@@ -235,8 +235,14 @@ For example, append a validation message to the payin create endpoint's HTTP
 UPDATE api_documentation_specs
 SET specification = JSON_ARRAY_APPEND(
   specification,
-  '$.endpoints[0].errorResponses[0].messages',
-  'New validation message'
+  '$.apis[0].errorResponses',
+  JSON_OBJECT(
+    'httpCode', 400,
+    'status', 'VALIDATION_ERROR',
+    'reason', 'New validation error',
+    'description', 'Explain how to fix the request.',
+    'sampleResponse', JSON_OBJECT('error', 'New validation error')
+  )
 )
 WHERE document_key = 'merchant_payin';
 ```
