@@ -11,7 +11,7 @@ const trustedProxyAddresses = (process.env.TRUSTED_PROXY_IPS || '')
 app.set('trust proxy', trustedProxyAddresses.length ? trustedProxyAddresses : 'loopback');
 
 const allowedOrigins = [
-    'http://localhost:5173',
+    'http://localhost:5173','https://backend.ultrapay247.com','https://merchant.ultrapay247.com','https://admin.ultrapay247.com',
     'https://ultrapay247.vercel.app','https://ultrapay247merchant.vercel.app'
 ];
 
