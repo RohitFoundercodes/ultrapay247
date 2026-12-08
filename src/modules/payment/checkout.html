@@ -137,11 +137,6 @@
             terminalStatuses.has(payment.status);
           if (!upiButton.hidden) upiButton.href = checkout.upiString;
 
-          const gatewayButton = document.getElementById('gateway-button');
-          gatewayButton.hidden = !checkout.checkoutUrl || data.expired ||
-            terminalStatuses.has(payment.status);
-          if (!gatewayButton.hidden) gatewayButton.href = checkout.checkoutUrl;
-
           const returnButton = document.getElementById('return-button');
           returnButton.hidden = !data.returnUrl || payment.status !== 'succeeded';
           if (!returnButton.hidden) returnButton.href = data.returnUrl;
