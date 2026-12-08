@@ -1194,10 +1194,11 @@ Authorization: Bearer <merchant-token>
 ```
 
 The summary includes `currentAmount`, `todayPendingSettlement`, `todayPayin`,
-`totalPayin`, `todayImpsPayout`, `totalImpsPayout`, `todayUpiPayout`,
-`totalUpiPayout`, `todaySelfPayout`, and `totalSelfPayout`. It also includes
-`todayUncategorizedPayout` and `totalUncategorizedPayout` for payout requests
-without a type.
+`totalPayin`, and `successfulPayin` (the successful INR payin amount within the
+selected date range). It also includes `todayImpsPayout`, `totalImpsPayout`,
+`todayUpiPayout`, `totalUpiPayout`, `todaySelfPayout`, and `totalSelfPayout`,
+plus `todayUncategorizedPayout` and `totalUncategorizedPayout` for payout
+requests without a type.
 
 ## Merchant withdrawals
 

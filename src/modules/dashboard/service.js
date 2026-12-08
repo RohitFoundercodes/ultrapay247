@@ -42,6 +42,7 @@ function present(row) {
     todayPendingSettlement: Number(row.todayPendingSettlement || 0),
     todayPayin: Number(row.todayPayin || 0),
     totalPayin: Number(row.totalPayin || 0),
+    successfulPayin: Number(row.successfulPayin || 0),
     todayImpsPayout: Number(row.todayImpsPayout || 0),
     totalImpsPayout: Number(row.totalImpsPayout || 0),
     todayUpiPayout: Number(row.todayUpiPayout || 0),
