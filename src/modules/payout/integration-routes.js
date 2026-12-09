@@ -3,7 +3,7 @@ const controller = require('./controller');
 const payoutAuth = require('../../middlewares/payout-auth');
 const requirePayout = require('../../middlewares/require-payout');
 
-router.post('/', payoutAuth, requirePayout, controller.create);
+router.post('/', payoutAuth, requirePayout, controller.createIntegration);
 
 router.use((error, req, res, next) => {
   if (error.isGatewayError) {

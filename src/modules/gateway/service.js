@@ -1,4 +1,5 @@
 const repository = require('./repository');
+const merchantRepository = require('../merchant/repository');
 const { encrypt, decrypt } = require('../../utils/encryption');
 const { toKolkataIso } = require('../../utils/time');
 
@@ -268,6 +269,20 @@ exports.getPayoutIntegrationAccount = async (idValue) => {
     invalid('Payout gateway account not found or disabled', 400);
   }
   return { code: row.gateway_code };
+};
+
+exports.getMerchantPayoutIntegrationAccountByCode = async (merchantCode) => {
+  const account = await merchantRepository.getPayinGatewayAssignmentByCode(merchantCode);
+  if (!account || !account.payin_gateway_account_id) {
+    invalid('No payout gateway is assigned to this merchant', 409);
+  }
+  if (account.status !== 'enabled' || !['payout', 'both'].includes(account.direction)) {
+    invalid('The merchant assigned gateway is not enabled for payouts', 409);
+  }
+  return {
+    id: parseId(String(account.payin_gateway_account_id)),
+    code: account.gateway_code
+  };
 };
 
 exports.create = async (input) => {

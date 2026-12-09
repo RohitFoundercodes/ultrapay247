@@ -1,8 +1,28 @@
 const service = require('./service');
+const gatewayService = require('../gateway/service');
 
 exports.create = async (req, res, next) => {
   try {
     res.status(201).json(await service.create(req.user.id, req.body));
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.createIntegration = async (req, res, next) => {
+  try {
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'gatewayAccountId')) {
+      const error = new Error('gatewayAccountId is determined by the merchant gateway assignment');
+      error.status = 400;
+      throw error;
+    }
+    const gatewayAccount = await gatewayService.getMerchantPayoutIntegrationAccountByCode(
+      req.user.merchantId
+    );
+    res.status(201).json(await service.create(req.user.id, {
+      ...req.body,
+      gatewayAccountId: gatewayAccount.id
+    }));
   } catch (error) {
     next(error);
   }
