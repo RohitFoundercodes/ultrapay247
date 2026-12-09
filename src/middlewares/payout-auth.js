@@ -1,9 +1,7 @@
 const crypto = require('crypto');
 const merchantRepository = require('../modules/merchant/repository');
 
-function unauthorized(res) {
-  return res.status(401).json({ error: 'Payout API authentication required' });
-}
+
 
 module.exports = async (req, res, next) => {
   const merchantCode = req.headers['x-merchant-code'];
