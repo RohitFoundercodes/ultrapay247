@@ -12,6 +12,7 @@ exports.login = async(req,res,next)=>{
 
 exports.me = async (req, res, next) => {
   try {
+    res.set('Cache-Control', 'no-store');
     res.json({ merchant: await service.getProfileById(req.user.id) });
   } catch (error) {
     next(error);

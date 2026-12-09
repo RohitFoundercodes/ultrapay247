@@ -191,8 +191,8 @@ function present(row) {
   };
 }
 
-function presentFullProfile(row) {
-  return {
+function presentFullProfile(row, includeApiCredentials = false) {
+  const profile = {
     ...present(row),
     payinHistory: Boolean(row.payin_history),
     payoutHistory: Boolean(row.payout_history),
@@ -209,6 +209,16 @@ function presentFullProfile(row) {
     panCard: row.pan_encrypted ? decrypt(row.pan_encrypted) : null,
     gstin: row.gstin || null
   };
+  if (includeApiCredentials) {
+    delete profile.merchantTokenMasked;
+    profile.merchantToken = row.merchant_token_encrypted
+      ? decrypt(row.merchant_token_encrypted)
+      : null;
+    profile.payoutApiKey = row.payout_api_key_encrypted
+      ? decrypt(row.payout_api_key_encrypted)
+      : null;
+  }
+  return profile;
 }
 
 const merchantUpdateFields = new Set([
@@ -393,6 +403,7 @@ exports.create = async (input) => {
   const merchantTokenLast4 = merchantToken.slice(-4);
   const passwordHash = merchantPassword;
   const merchantTokenHash = crypto.createHash('sha256').update(merchantToken).digest('hex');
+  const merchantTokenEncrypted = encrypt(merchantToken);
 
   let merchant;
   try {
@@ -412,6 +423,7 @@ exports.create = async (input) => {
       merchantCode,
       merchantTokenHash,
       merchantTokenLast4,
+      merchantTokenEncrypted,
       payinEnabled,
       payoutEnabled,
       payinCommission,
@@ -553,7 +565,7 @@ exports.getProfileById = async (merchantId) => {
     error.status = 404;
     throw error;
   }
-  return presentFullProfile(row);
+  return presentFullProfile(row, true);
 };
 
 async function updateMerchant(merchantCode, input, allowedFields) {
@@ -848,7 +860,12 @@ exports.updateWebhookConfig = async (merchantId, input) => {
 exports.resetToken = async (merchantCode) => {
   const merchantToken = `up_live_${crypto.randomBytes(32).toString('hex')}`;
   const tokenHash = crypto.createHash('sha256').update(merchantToken).digest('hex');
-  const updated = await repository.resetToken(merchantCode, tokenHash, merchantToken.slice(-4));
+  const updated = await repository.resetToken(
+    merchantCode,
+    tokenHash,
+    merchantToken.slice(-4),
+    encrypt(merchantToken)
+  );
   if (!updated) {
     const error = new Error('Merchant not found');
     error.status = 404;

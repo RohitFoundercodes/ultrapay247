@@ -27,15 +27,17 @@ exports.create = async (data) => {
         merchant_id, mobile, company_name, bank_name, ifsc,
         account_number_encrypted, aadhaar_encrypted, pan_encrypted, gstin,
         merchant_code, merchant_token_hash, merchant_token_last4,
+        merchant_token_encrypted,
         payin_enabled, payout_enabled, payin_commission, payout_commission,
         direct_fund_commission_enabled, direct_fund_commission_percent,
         payin_daily_limit, payin_min_amount, payin_max_amount,
         payout_daily_limit, payout_min_amount, payout_max_amount
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         merchant.insertId, data.mobile, data.companyName, data.bankName, data.ifsc,
         data.accountNumberEncrypted, data.aadhaarEncrypted, data.panEncrypted,
         data.gstin, data.merchantCode, data.merchantTokenHash, data.merchantTokenLast4,
+        data.merchantTokenEncrypted,
         data.payinEnabled, data.payoutEnabled, data.payinCommission, data.payoutCommission,
         data.directFundCommissionEnabled, data.directFundCommissionPercent,
         data.payinDailyLimit, data.payinMinAmount, data.payinMaxAmount,
@@ -175,6 +177,8 @@ exports.getProfileById = async (merchantId) => {
       d.payout_enabled, d.payin_commission, d.payout_commission,
       d.payin_daily_limit, d.payin_min_amount, d.payin_max_amount,
       d.payout_daily_limit, d.payout_min_amount, d.payout_max_amount,
+      d.merchant_token_encrypted,
+      d.payout_api_key_encrypted,
       d.direct_fund_commission_enabled, d.direct_fund_commission_percent,
       m.created_at, m.updated_at,
       d.created_at AS details_created_at, d.updated_at AS details_updated_at,
@@ -498,14 +502,15 @@ exports.updateWebhookConfigById = async (
   }
 };
 
-exports.resetToken = async (merchantCode, tokenHash, tokenLast4) => {
+exports.resetToken = async (merchantCode, tokenHash, tokenLast4, tokenEncrypted) => {
   const [result] = await db.query(
     `UPDATE merchant_details d
      JOIN merchants m ON m.id=d.merchant_id
      SET d.merchant_token_hash=?, d.merchant_token_last4=?,
+       d.merchant_token_encrypted=?,
        d.updated_at=CURRENT_TIMESTAMP, m.updated_at=CURRENT_TIMESTAMP
      WHERE d.merchant_code=?`,
-    [tokenHash, tokenLast4, merchantCode]
+    [tokenHash, tokenLast4, tokenEncrypted, merchantCode]
   );
   return result.affectedRows > 0;
 };

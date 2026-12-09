@@ -556,13 +556,17 @@ Use the token on merchant-authenticated APIs as
 `Authorization: Bearer <merchant-jwt>`. `GET /api/auth/me` requires this
 merchant JWT and returns the complete merchant profile, including unmasked
 bank account, Aadhaar, and PAN details. It also returns merchant settings,
-wallet totals, and timestamps; passwords and the full merchant API token are
-never returned. `X-Merchant-Id` and `X-Merchant-Token` credentials cannot be
-used for this endpoint. Admin tokens are rejected by merchant-authenticated
-APIs. Merchant JWTs are issued only for active merchant accounts; invalid
+wallet totals, and timestamps. If configured, it includes the merchant's
+`merchantToken` and `payoutApiKey` as readable values; the response is marked
+`no-store`. Both credentials are encrypted at rest. `X-Merchant-Id` and `X-Merchant-Token`
+credentials cannot be used for this endpoint. Admin tokens are rejected by
+merchant-authenticated APIs. Merchant JWTs are issued only for active merchant accounts; invalid
 credentials and inactive accounts receive the same `401 Invalid credentials`
 response. The profile includes `payinUrl`, formed by appending that merchant's
 code to the `MERCHANT_PAYIN_URL` base URL.
+Merchant tokens created before migration 034 have only a stored hash and
+cannot be recovered; rotate them once after migrating to store an encrypted
+copy for the profile response.
 
 Login requests may include a stable client-generated `deviceId` and a
 `deviceName` (both are optional, but must be sent together). Successful logins
