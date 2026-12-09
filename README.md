@@ -101,7 +101,9 @@ Payin, payment, and payout endpoints accept a merchant JWT or the generated
 `X-Merchant-Id` and `X-Merchant-Token` headers. The separate hosted payin
 endpoint accepts only the merchant code and token headers. Payout requests
 require payout to be enabled for the merchant. Admin payout endpoints require an admin JWT.
-Payout creation records a pending request; it does not initiate a bank transfer.
+Payout creation records a pending request. When an enabled TrustPay24 payout
+gateway is selected, it also submits the payout to TrustPay24; other gateways
+remain local pending requests.
 Admin login returns an admin-role JWT and never includes the password hash in its response.
 Admin login accepts optional `deviceId` and `deviceName` values together and
 records successful and failed credential attempts with the request IP address
@@ -460,7 +462,6 @@ Authorization: Bearer <merchant-token>
 Content-Type: application/json
 
 {
-  "reference": "WD-55012",
   "amount": 2500.00,
   "gatewayAccountId": 1,
   "beneficiaryName": "Asha Kumar",
@@ -470,7 +471,9 @@ Content-Type: application/json
 }
 ```
 
-The payout uses INR by default and includes the TrustPay24 response as
+The backend generates a unique `WD-...` reference for each payout and returns it
+as both `reference` and `transactionId`. Do not send a `reference` in the
+request. The payout uses INR by default and includes the TrustPay24 response as
 `gatewayResponse`. A provider payout ID is saved as `paymentId` when returned.
 The payout remains pending until its status is updated; other gateway accounts
 continue to create local pending records only.
@@ -1155,22 +1158,25 @@ string values, are encrypted at rest using `MERCHANT_DATA_KEY`, and are never
 included in the gateway list response. The create, detail, and update
 responses return the full credentials to the authenticated admin. Keep
 administrator access restricted and protect these responses. New accounts
-default to `disabled`. These endpoints manage settings only; they do not
-currently route payment requests through gateway provider APIs.
+default to `disabled`. TrustPay24 payin and payout requests use the shared
+`TRUSTPAY24_API_KEY` and `TRUSTPAY24_API_SECRET` backend environment variables;
+other gateway accounts currently remain settings-only.
 
 ## Payout transactions
 
 Merchants can submit payout requests with `POST /api/payouts`. The merchant
-must have payouts enabled. Requests are created with `pending` status and do
-not initiate a bank transfer; an administrator or integrated payout provider
-must process the request and update its status.
+must have payouts enabled. Requests are created with `pending` status. Selecting
+an enabled TrustPay24 payout gateway submits the request to TrustPay24; other
+gateway accounts create a local pending request for manual processing. Provider
+maintenance responses are returned as HTTP `503` and include the provider
+response in `gateway_response` and its `Retry-After` value in the HTTP response
+header when supplied.
 Requests may include `payoutType` (`IMPS`, `UPI`, or `SELF`) for dashboard
 totals. It remains optional for backward compatibility; requests without a
 type and existing payouts appear as uncategorized in the dashboard.
 
 ```json
 {
-  "reference": "PO-10001",
   "orderId": "ORDER-10001",
   "payoutType": "IMPS",
   "amount": 2500.00,
@@ -1183,6 +1189,8 @@ type and existing payouts appear as uncategorized in the dashboard.
 }
 ```
 
+The backend generates a unique payout `reference` and returns it as both
+`reference` and `transactionId`; clients should not provide this field.
 Beneficiary account numbers are encrypted at rest with `MERCHANT_DATA_KEY`.
 Payout responses expose only the last four digits. The merchant can list their
 requests with `GET /api/payouts` or retrieve one with `GET /api/payouts/:id`.

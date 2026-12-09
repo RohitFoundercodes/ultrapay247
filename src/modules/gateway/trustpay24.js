@@ -4,15 +4,24 @@ const endpointBase = 'https://control.trustpay24.online/api/merchant/v1/';
 const maximumResponseBytes = 1024 * 1024;
 const timeoutMilliseconds = 15000;
 
-function providerError(message, status = 502, gatewayResponse) {
+function providerError(message, status = 502, gatewayResponse, retryAfter) {
   const error = new Error(message);
   error.status = status;
   if (gatewayResponse !== undefined) error.gatewayResponse = gatewayResponse;
+  if (retryAfter !== undefined) error.retryAfter = retryAfter;
   return error;
 }
 
 function clientErrorStatus(providerStatus) {
-  return providerStatus >= 400 && providerStatus < 500 ? providerStatus : 502;
+  return providerStatus === 503 ||
+    (providerStatus >= 400 && providerStatus < 500) ? providerStatus : 502;
+}
+
+function validRetryAfter(value) {
+  if (typeof value !== 'string') return undefined;
+  const retryAfter = value.trim();
+  if (/^\d+$/.test(retryAfter)) return retryAfter;
+  return !Number.isNaN(Date.parse(retryAfter)) ? retryAfter : undefined;
 }
 
 function credentialsFromEnvironment() {
@@ -79,20 +88,24 @@ function submit(payload, flow) {
         }
 
         if (providerStatus < 200 || providerStatus >= 300) {
-          const providerMessage = result && typeof result.message === 'string'
-            ? result.message
-            : result && typeof result.error === 'string'
-              ? result.error
-              : responseText;
+          const providerMessage = result && typeof result.title === 'string'
+            ? result.title
+            : result && typeof result.message === 'string'
+              ? result.message
+              : result && typeof result.error === 'string'
+                ? result.error
+                : responseText;
           const safeMessage = providerMessage.replace(/[\r\n\t]/g, ' ').slice(0, 200);
           const gatewayResponse = result && typeof result === 'object' && !Array.isArray(result)
             ? result
             : responseText.replace(/[\r\n\t]/g, ' ').slice(0, 1000) || null;
+          const retryAfter = validRetryAfter(response.headers['retry-after']);
           console.error(`[TrustPay24] ${flow} request returned HTTP ${providerStatus}`);
           reject(providerError(
             `TrustPay24 rejected the ${flow} request (HTTP ${providerStatus})${safeMessage ? `: ${safeMessage}` : ''}`,
             clientErrorStatus(providerStatus),
-            gatewayResponse
+            gatewayResponse,
+            retryAfter
           ));
           return;
         }

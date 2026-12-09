@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const repository = require('./repository');
 const gatewayService = require('../gateway/service');
 const createTrustpay24 = require('../gateway/trustpay24');
@@ -99,6 +100,7 @@ function present(row) {
   return {
     id: row.id,
     createdAt: toKolkataIso(row.created_at),
+    reference: row.reference,
     transactionId: row.reference,
     orderId: row.order_id,
     merchantId: row.merchant_id,
@@ -195,7 +197,7 @@ function presentPendingList(result, stats, filters) {
 function normalizeCreate(input) {
   objectInput(input, 'Payout request');
   const allowedFields = new Set([
-    'reference', 'orderId', 'gatewayAccountId', 'providerName', 'payoutType',
+    'orderId', 'gatewayAccountId', 'providerName', 'payoutType',
     'beneficiaryName', 'accountNumber', 'ifsc', 'amount', 'currency',
     'paymentId', 'customerEmail', 'description', 'narration'
   ]);
@@ -203,7 +205,7 @@ function normalizeCreate(input) {
     if (!allowedFields.has(field)) invalid(`Field ${field} is not supported`);
   }
 
-  const reference = requiredString(input, 'reference', 'Reference', 100);
+  const reference = `WD-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
   const orderId = optionalString(input, 'orderId', 100) || reference;
   const beneficiaryName = requiredString(input, 'beneficiaryName', 'Beneficiary name', 150);
   const accountNumber = requiredString(input, 'accountNumber', 'Account number', 34);
