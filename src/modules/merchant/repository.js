@@ -539,8 +539,8 @@ exports.findByCodeAndPayoutApiKeyHash = async (merchantCode, keyHash) => {
       d.company_name, d.payout_enabled
      FROM merchants m
      JOIN merchant_details d ON d.merchant_id=m.id
-     WHERE d.merchant_code=? `,
-    [merchantCode]
+     WHERE d.merchant_code=? AND d.payout_api_key_hash=?`,
+    [merchantCode, keyHash]
   );
   return rows[0];
 };
