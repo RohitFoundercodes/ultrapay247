@@ -76,29 +76,20 @@ Content-Type: application/json</code></pre>
     <section>
       <h2>Create a payin</h2>
       <p><span class="method">POST</span><code>https://backend.ultrapay247.com/api/payin/request</code></p>
-      <p>Creates a payin request. For TrustPay24, provide an enabled TrustPay24 gateway account and the required UPI payer and return URL details.</p>
+      <p>Creates a payin request using an enabled gateway account. Some gateways require additional payment details.</p>
       <pre><code>{
   "reference": "PAY-10001",
   "orderId": "ORDER-10001",
   "amount": 2500.00,
   "currency": "INR",
-  "gatewayAccountId": 1,
-  "method": "UPI",
-  "payer": {
-    "name": "Asha Kumar",
-    "phone": "9876543210"
-  },
-  "returnUrl": "https://shop.example/orders/10001",
-  "expiresInSec": 900,
-  "narration": "Order 10001"
+  "gatewayAccountId": 1
 }</code></pre>
       <dl>
         <dt>reference</dt><dd>Required, unique merchant reference; up to 100 characters.</dd>
         <dt>orderId</dt><dd>Optional order identifier; up to 100 characters. Defaults to <code>reference</code>.</dd>
         <dt>amount</dt><dd>Required positive amount with at most two decimal places.</dd>
-        <dt>currency</dt><dd>Optional three-letter currency code.</dd>
-        <dt>gatewayAccountId</dt><dd>Optional enabled payin gateway account ID.</dd>
-        <dt>method / payer / returnUrl</dt><dd>Required for TrustPay24; use the enabled payment method and an HTTPS return URL.</dd>
+        <dt>currency</dt><dd>Optional three-letter currency code; the gateway default is used when omitted.</dd>
+        <dt>gatewayAccountId</dt><dd>ID of an enabled payin gateway account. Additional payment details may be required by that gateway.</dd>
       </dl>
       <h3>Example response</h3>
       <pre><code>{
