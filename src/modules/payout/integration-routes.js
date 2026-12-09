@@ -18,7 +18,7 @@ router.use((error, req, res, next) => {
     });
   }
   if (!Number.isInteger(error.status) || error.status >= 500) {
-    console.error('[Payout integration API] Request failed:', {
+    console.error('[Payout request API] Request failed:', {
       code: error.code || 'INTERNAL_ERROR',
       message: error.message
     });

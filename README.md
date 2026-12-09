@@ -85,7 +85,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /checkout/:token`
 - `GET /api/checkout/:token`
 - `POST /api/payouts`
-- `POST /api/integration/payouts`
+- `POST /api/payouts/request`
 - `GET /api/payouts`
 - `GET   /api/payouts/:id`
 - `POST  /api/withdrawals`
@@ -1496,7 +1496,7 @@ Content-Type: application/json
 
 ## Separate payout integration API
 
-Use `POST /api/integration/payouts` for server-to-server integrations that
+Use `POST /api/payouts/request` for server-to-server integrations that
 should not change the existing `/api/payouts` authentication contract. This
 endpoint uses `X-Merchant-Code` and `X-Payout-Api-Key`; it does not require a
 user session, merchant JWT, or `X-Merchant-Token`.
@@ -1511,7 +1511,7 @@ have a stored hash and cannot be revealed; rotate one time after migrating to
 save a recoverable encrypted copy.
 
 ```http
-POST /api/integration/payouts
+POST /api/payouts/request
 X-Merchant-Code: <merchant-code>
 X-Payout-Api-Key: <payout-api-key>
 Content-Type: application/json
