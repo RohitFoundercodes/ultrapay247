@@ -225,32 +225,8 @@ that have not changed the wallet balance return `null` for those fields.
 Viewing the documentation does not require authentication; calling the payin
 APIs described on the page still requires merchant authentication.
 
-`GET /api/payin/docs` requires merchant authentication and returns JSON
-documentation with the authenticated merchant's ID and name, payin endpoints,
-request/response examples, and known error messages.
-The API specification is stored in the `api_documentation_specs` table under
-the `merchant_payin` key. After applying migrations, update that row's
-`specification` JSON to change request/response examples or add error messages;
-the docs endpoint reads the database value on each request.
-
-For example, append a validation message to the payin create endpoint's HTTP
-400 error list:
-
-```sql
-UPDATE api_documentation_specs
-SET specification = JSON_ARRAY_APPEND(
-  specification,
-  '$.apis[0].errorResponses',
-  JSON_OBJECT(
-    'httpCode', 400,
-    'status', 'VALIDATION_ERROR',
-    'reason', 'New validation error',
-    'description', 'Explain how to fix the request.',
-    'sampleResponse', JSON_OBJECT('error', 'New validation error')
-  )
-)
-WHERE document_key = 'merchant_payin';
-```
+`GET /api/payin/docs` requires merchant authentication and returns `apis` with
+`method`, `endpointUrl`, `requestPayload`, `response`, and `errorMessages`.
 
 Create a payin request with `POST /api/payin/request`. It requires merchant
 authentication and payin to be enabled. The request creates a pending

@@ -60,23 +60,19 @@
 <body>
   <header>
     <h1>Payin API</h1>
-    <p>Integrate UltraPay payin requests and check their status. This documentation page is public; the API endpoints require merchant authentication.</p>
     <p><strong>Base URL</strong><br><code>https://backend.ultrapay247.com</code></p>
   </header>
   <main>
     <section>
-      <h2>Authentication</h2>
-      <p>Identify your merchant using the <code>X-Merchant-Id</code> header. Make API calls over HTTPS.</p>
-      <h3>Merchant ID header</h3>
+      <h2>Headers</h2>
       <pre><code>X-Merchant-Id: &lt;your-merchant-code&gt;
+X-Merchant-Token: &lt;your-merchant-token&gt;
 Content-Type: application/json</code></pre>
-      <p class="note">This header identifies the merchant but does not replace the API endpoint's authentication requirements. Opening this documentation does not make payin endpoints public. Create requests also require payins to be enabled for your merchant.</p>
     </section>
 
     <section>
-      <h2>Create a payin</h2>
-      <p><span class="method">POST</span><code>https://backend.ultrapay247.com/api/payin/request</code></p>
-      <p>Creates a payin request using an enabled gateway account. Some gateways require additional payment details.</p>
+      <h2>POST /api/payin/request</h2>
+      <h3>Request payload</h3>
       <pre><code>{
   "reference": "PAY-10001",
   "orderId": "ORDER-10001",
@@ -84,14 +80,7 @@ Content-Type: application/json</code></pre>
   "currency": "INR",
   "gatewayAccountId": 1
 }</code></pre>
-      <dl>
-        <dt>reference</dt><dd>Required, unique merchant reference; up to 100 characters.</dd>
-        <dt>orderId</dt><dd>Optional order identifier; up to 100 characters. Defaults to <code>reference</code>.</dd>
-        <dt>amount</dt><dd>Required positive amount with at most two decimal places.</dd>
-        <dt>currency</dt><dd>Optional three-letter currency code; the gateway default is used when omitted.</dd>
-        <dt>gatewayAccountId</dt><dd>ID of an enabled payin gateway account. Additional payment details may be required by that gateway.</dd>
-      </dl>
-      <h3>Example response</h3>
+      <h3>Response</h3>
       <pre><code>{
   "id": 123,
   "reference": "PAY-10001",
@@ -101,41 +90,65 @@ Content-Type: application/json</code></pre>
   "status": "pending",
   "checkoutUrl": "https://backend.ultrapay247.com/checkout/&lt;signed-token&gt;"
 }</code></pre>
+      <h3>Error messages</h3>
+      <pre><code>400: Invalid request
+401: Merchant authentication required
+403: Payin is disabled for this merchant
+404: Merchant not found
+409: Payment reference already exists
+502: Payment gateway error
+503: Payment gateway is not configured</code></pre>
     </section>
 
     <section>
-      <h2>Check payin status</h2>
-      <p><span class="method">GET</span><code>https://backend.ultrapay247.com/api/payin/request/:id</code></p>
-      <p>Gets a payin by its numeric database ID. Results are scoped to the authenticated merchant.</p>
-      <pre><code>GET https://backend.ultrapay247.com/api/payin/request/123
-X-Merchant-Id: &lt;your-merchant-code&gt;</code></pre>
+      <h2>GET /api/payin/request/:id</h2>
+      <h3>Request payload</h3>
+      <pre><code>{}</code></pre>
+      <h3>Response</h3>
+      <pre><code>{
+  "id": 123,
+  "reference": "PAY-10001",
+  "order_id": "ORDER-10001",
+  "amount": 2500,
+  "currency": "INR",
+  "status": "pending"
+}</code></pre>
+      <h3>Error messages</h3>
+      <pre><code>401: Merchant authentication required
+403: Merchant access required
+404: Payment not found</code></pre>
     </section>
 
     <section>
-      <h2>List payins</h2>
-      <p><span class="method">GET</span><code>https://backend.ultrapay247.com/api/payin/request</code></p>
-      <p>Lists this merchant's payins. Optional filters include <code>search</code>, <code>provider</code>, <code>status</code>, <code>settlement</code>, <code>from</code>, <code>to</code>, <code>page</code>, and <code>limit</code>.</p>
-      <pre><code>GET https://backend.ultrapay247.com/api/payin/request?status=succeeded&amp;page=1&amp;limit=20
-X-Merchant-Id: &lt;your-merchant-code&gt;</code></pre>
-    </section>
-
-    <section>
-      <h2>Find payment by order ID</h2>
-      <p><span class="method">GET</span><code>https://backend.ultrapay247.com/api/payments/order/:orderId</code></p>
-      <p>Returns the latest payment attempt for the order ID, scoped to the authenticated merchant.</p>
-      <pre><code>GET https://backend.ultrapay247.com/api/payments/order/ORDER-10001
-X-Merchant-Id: &lt;your-merchant-code&gt;</code></pre>
-    </section>
-
-    <section>
-      <h2>Common errors</h2>
-      <dl>
-        <dt>400</dt><dd>Invalid request, amount, reference, or payment parameters.</dd>
-        <dt>401</dt><dd>Merchant authentication is missing or invalid.</dd>
-        <dt>403</dt><dd>Merchant access is denied or payins are disabled.</dd>
-        <dt>404</dt><dd>The requested payment was not found for this merchant.</dd>
-        <dt>409</dt><dd>The reference already exists.</dd>
-      </dl>
+      <h2>GET /api/payin/request</h2>
+      <h3>Request payload</h3>
+      <pre><code>{
+  "status": "succeeded",
+  "page": 1,
+  "limit": 20
+}</code></pre>
+      <h3>Response</h3>
+      <pre><code>{
+  "stats": {
+    "totalPayin": 2500,
+    "todayPayin": 2500,
+    "successfulPayin": 2500,
+    "pendingPayin": 0,
+    "failedPayin": 0,
+    "totalCommission": 25
+  },
+  "transactions": [],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 0,
+    "totalPages": 0
+  }
+}</code></pre>
+      <h3>Error messages</h3>
+      <pre><code>400: Invalid request
+401: Merchant authentication required
+403: Merchant access required</code></pre>
     </section>
   </main>
 </body>
