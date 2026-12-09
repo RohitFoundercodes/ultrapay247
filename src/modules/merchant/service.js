@@ -858,6 +858,23 @@ exports.resetToken = async (merchantCode) => {
   return { merchantId: merchantCode, merchantToken, updatedAt: merchant.updatedAt };
 };
 
+exports.resetPayoutApiKey = async (merchantCode) => {
+  const payoutApiKey = `up_payout_live_${crypto.randomBytes(32).toString('hex')}`;
+  const keyHash = crypto.createHash('sha256').update(payoutApiKey).digest('hex');
+  const updated = await repository.resetPayoutApiKey(
+    merchantCode,
+    keyHash,
+    payoutApiKey.slice(-4)
+  );
+  if (!updated) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  const merchant = await exports.getByCode(merchantCode);
+  return { merchantCode, payoutApiKey, updatedAt: merchant.updatedAt };
+};
+
 function presentLedgerEntry(row) {
   return {
     id: row.id,

@@ -510,6 +510,18 @@ exports.resetToken = async (merchantCode, tokenHash, tokenLast4) => {
   return result.affectedRows > 0;
 };
 
+exports.resetPayoutApiKey = async (merchantCode, keyHash, keyLast4) => {
+  const [result] = await db.query(
+    `UPDATE merchant_details d
+     JOIN merchants m ON m.id=d.merchant_id
+     SET d.payout_api_key_hash=?, d.payout_api_key_last4=?,
+       d.updated_at=CURRENT_TIMESTAMP, m.updated_at=CURRENT_TIMESTAMP
+     WHERE d.merchant_code=?`,
+    [keyHash, keyLast4, merchantCode]
+  );
+  return result.affectedRows > 0;
+};
+
 exports.findByCodeAndTokenHash = async (merchantCode, tokenHash) => {
   const [rows] = await db.query(
     `SELECT m.id, m.status, d.payin_enabled, d.payout_enabled
@@ -517,6 +529,18 @@ exports.findByCodeAndTokenHash = async (merchantCode, tokenHash) => {
      JOIN merchant_details d ON d.merchant_id=m.id
      WHERE d.merchant_code=? AND d.merchant_token_hash=?`,
     [merchantCode, tokenHash]
+  );
+  return rows[0];
+};
+
+exports.findByCodeAndPayoutApiKeyHash = async (merchantCode, keyHash) => {
+  const [rows] = await db.query(
+    `SELECT m.id, m.name, m.email, m.status, d.merchant_code, d.mobile,
+      d.company_name, d.payout_enabled
+     FROM merchants m
+     JOIN merchant_details d ON d.merchant_id=m.id
+     WHERE d.merchant_code=? `,
+    [merchantCode]
   );
   return rows[0];
 };

@@ -28,6 +28,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /api/admin/merchants/:merchantId/payin-gateway/logs`
 - `PATCH /api/admin/merchants/:merchantId/status`
 - `POST /api/admin/merchants/:merchantId/token/reset`
+- `POST /api/admin/merchants/:merchantId/payout-api-key/reset`
 - `GET /api/admin/merchants/:merchantId/ledger`
 - `POST /api/admin/merchants/:merchantId/ledger`
 - `GET /api/admin/wallet/summary`
@@ -83,6 +84,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /checkout/:token`
 - `GET /api/checkout/:token`
 - `POST /api/payouts`
+- `POST /api/integration/payouts`
 - `GET /api/payouts`
 - `GET   /api/payouts/:id`
 - `POST  /api/withdrawals`
@@ -1486,6 +1488,38 @@ Content-Type: application/json
   "password": "your-admin-password"
 }
 ```
+
+## Separate payout integration API
+
+Use `POST /api/integration/payouts` for server-to-server integrations that
+should not change the existing `/api/payouts` authentication contract. This
+endpoint uses `X-Merchant-Code` and `X-Payout-Api-Key`; it does not require a
+user session, merchant JWT, or `X-Merchant-Token`.
+
+An admin can issue or rotate the dedicated payout key with
+`POST /api/admin/merchants/:merchantId/payout-api-key/reset`. The key is
+returned only once, stored as a hash, and the reset response is marked
+`no-store`. Keep the key secret and send it only from your backend over HTTPS.
+
+```http
+POST /api/integration/payouts
+X-Merchant-Code: <merchant-code>
+X-Payout-Api-Key: <payout-api-key>
+Content-Type: application/json
+
+{
+  "amount": 2500.00,
+  "gatewayAccountId": 1,
+  "beneficiaryName": "Asha Kumar",
+  "accountNumber": "123456789012",
+  "ifsc": "HDFC0001234",
+  "narration": "Withdrawal"
+}
+```
+
+The request uses the existing payout validation and TrustPay24 routing. The
+backend generates the payout reference and returns it as both `reference` and
+`transactionId`.
 
 
 curl -X POST https://control.trustpay24.online/api/merchant/v1/payins \

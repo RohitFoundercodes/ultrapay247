@@ -54,6 +54,7 @@ app.use('/api/direct-fund-requests', require('./modules/direct-fund/merchant-rou
 app.use('/api/withdrawals', require('./modules/withdrawal/merchant-routes'));
 app.use('/api/tickets', require('./modules/ticket/merchant-routes'));
 app.use('/api/payments', require('./modules/payment/routes'));
+app.use('/api/integration/payouts', require('./modules/payout/integration-routes'));
 app.use('/api/payouts', require('./modules/payout/merchant-routes'));
 
 app.use((err,req,res,next)=>{
