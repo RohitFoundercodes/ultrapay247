@@ -510,16 +510,27 @@ exports.resetToken = async (merchantCode, tokenHash, tokenLast4) => {
   return result.affectedRows > 0;
 };
 
-exports.resetPayoutApiKey = async (merchantCode, keyHash, keyLast4) => {
+exports.resetPayoutApiKey = async (merchantCode, keyHash, keyLast4, keyEncrypted) => {
   const [result] = await db.query(
     `UPDATE merchant_details d
      JOIN merchants m ON m.id=d.merchant_id
      SET d.payout_api_key_hash=?, d.payout_api_key_last4=?,
+       d.payout_api_key_encrypted=?,
        d.updated_at=CURRENT_TIMESTAMP, m.updated_at=CURRENT_TIMESTAMP
      WHERE d.merchant_code=?`,
-    [keyHash, keyLast4, merchantCode]
+    [keyHash, keyLast4, keyEncrypted, merchantCode]
   );
   return result.affectedRows > 0;
+};
+
+exports.getPayoutApiKey = async (merchantCode) => {
+  const [rows] = await db.query(
+    `SELECT d.payout_api_key_encrypted
+     FROM merchant_details d
+     WHERE d.merchant_code=?`,
+    [merchantCode]
+  );
+  return rows[0];
 };
 
 exports.findByCodeAndTokenHash = async (merchantCode, tokenHash) => {

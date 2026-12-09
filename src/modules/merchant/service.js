@@ -864,7 +864,8 @@ exports.resetPayoutApiKey = async (merchantCode) => {
   const updated = await repository.resetPayoutApiKey(
     merchantCode,
     keyHash,
-    payoutApiKey.slice(-4)
+    payoutApiKey.slice(-4),
+    encrypt(payoutApiKey)
   );
   if (!updated) {
     const error = new Error('Merchant not found');
@@ -873,6 +874,24 @@ exports.resetPayoutApiKey = async (merchantCode) => {
   }
   const merchant = await exports.getByCode(merchantCode);
   return { merchantCode, payoutApiKey, updatedAt: merchant.updatedAt };
+};
+
+exports.getPayoutApiKey = async (merchantCode) => {
+  const record = await repository.getPayoutApiKey(merchantCode);
+  if (!record) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  if (!record.payout_api_key_encrypted) {
+    const error = new Error('Payout API key is not available for reveal; rotate it to save an encrypted copy');
+    error.status = 409;
+    throw error;
+  }
+  return {
+    merchantCode,
+    payoutApiKey: decrypt(record.payout_api_key_encrypted)
+  };
 };
 
 function presentLedgerEntry(row) {

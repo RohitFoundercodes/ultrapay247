@@ -28,6 +28,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /api/admin/merchants/:merchantId/payin-gateway/logs`
 - `PATCH /api/admin/merchants/:merchantId/status`
 - `POST /api/admin/merchants/:merchantId/token/reset`
+- `GET /api/admin/merchants/:merchantId/payout-api-key`
 - `POST /api/admin/merchants/:merchantId/payout-api-key/reset`
 - `GET /api/admin/merchants/:merchantId/ledger`
 - `POST /api/admin/merchants/:merchantId/ledger`
@@ -1498,8 +1499,12 @@ user session, merchant JWT, or `X-Merchant-Token`.
 
 An admin can issue or rotate the dedicated payout key with
 `POST /api/admin/merchants/:merchantId/payout-api-key/reset`. The key is
-returned only once, stored as a hash, and the reset response is marked
-`no-store`. Keep the key secret and send it only from your backend over HTTPS.
+stored as a hash for authentication and encrypted at rest so an admin can
+retrieve it later with `GET /api/admin/merchants/:merchantId/payout-api-key`.
+Both responses are marked `no-store`. Keep the key secret and send it only from
+your backend over HTTPS. Keys generated before the encrypted-key migration only
+have a stored hash and cannot be revealed; rotate one time after migrating to
+save a recoverable encrypted copy.
 
 ```http
 POST /api/integration/payouts

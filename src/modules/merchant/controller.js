@@ -104,6 +104,15 @@ exports.resetPayoutApiKey = async (req, res, next) => {
   }
 };
 
+exports.getPayoutApiKey = async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await service.getPayoutApiKey(req.params.merchantId));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.getLedger = async (req, res, next) => {
   try {
     res.json({ entries: await service.getLedger(req.params.merchantId) });

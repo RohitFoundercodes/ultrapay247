@@ -9,6 +9,7 @@ router.patch('/:merchantId/payin-gateway', controller.assignPayinGateway);
 router.get('/:merchantId/ledger', controller.getLedger);
 router.post('/:merchantId/ledger', controller.createLedgerEntry);
 router.post('/:merchantId/token/reset', controller.resetToken);
+router.get('/:merchantId/payout-api-key', controller.getPayoutApiKey);
 router.post('/:merchantId/payout-api-key/reset', controller.resetPayoutApiKey);
 router.patch('/:merchantId/status', controller.updateStatus);
 router.patch('/:merchantId/details', controller.updateDetails);
