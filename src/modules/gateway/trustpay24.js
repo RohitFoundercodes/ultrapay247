@@ -7,6 +7,7 @@ const timeoutMilliseconds = 15000;
 function providerError(message, status = 502, gatewayResponse, retryAfter) {
   const error = new Error(message);
   error.status = status;
+  error.isGatewayError = true;
   if (gatewayResponse !== undefined) error.gatewayResponse = gatewayResponse;
   if (retryAfter !== undefined) error.retryAfter = retryAfter;
   return error;
@@ -28,11 +29,10 @@ function credentialsFromEnvironment() {
   const apiKey = (process.env.TRUSTPAY24_API_KEY || '').trim();
   const apiSecret = (process.env.TRUSTPAY24_API_SECRET || '').trim();
   if (!apiKey || !apiSecret) {
-    const error = new Error(
-      'TrustPay24 credentials are not configured; set TRUSTPAY24_API_KEY and TRUSTPAY24_API_SECRET'
+    throw providerError(
+      'TrustPay24 credentials are not configured; set TRUSTPAY24_API_KEY and TRUSTPAY24_API_SECRET',
+      503
     );
-    error.status = 503;
-    throw error;
   }
   return { apiKey, apiSecret };
 }

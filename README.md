@@ -1528,7 +1528,9 @@ Content-Type: application/json
 
 The request uses the existing payout validation and TrustPay24 routing. The
 backend generates the payout reference and returns it as both `reference` and
-`transactionId`.
+`transactionId`. Provider failures on either payout endpoint use the project's
+generic `{ "error": "..." }` response rather than exposing upstream provider
+details. A provider `503` preserves its `Retry-After` header when supplied.
 
 
 curl -X POST https://control.trustpay24.online/api/merchant/v1/payins \

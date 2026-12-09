@@ -16,6 +16,18 @@ function invalid(message, status = 400) {
   throw error;
 }
 
+function payoutGatewayError(error) {
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
+    ? error.status
+    : 502;
+  const normalized = new Error(status === 503
+    ? 'Payout service is temporarily unavailable'
+    : 'Payout request could not be processed');
+  normalized.status = status;
+  if (error.retryAfter !== undefined) normalized.retryAfter = error.retryAfter;
+  return normalized;
+}
+
 function objectInput(input, label) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     invalid(`${label} must be an object`);
@@ -260,18 +272,23 @@ exports.create = async (merchantId, input) => {
   if (data.gatewayAccountId) {
     const gatewayAccount = await gatewayService.getPayoutIntegrationAccount(data.gatewayAccountId);
     if (gatewayAccount.code === 'TRUSTPAY24') {
-      if (data.currency !== 'INR') invalid('TrustPay24 payouts must use INR');
+      if (data.currency !== 'INR') invalid('Payouts must use INR');
       await repository.validateLimits(merchantId, data.amount, data.currency);
-      gatewayResponse = await createTrustpay24.createPayout({
-        reference: data.reference,
-        amount: data.amount,
-        beneficiary: {
-          name: data.beneficiaryName,
-          accountNumber: data.beneficiaryAccountNumber,
-          ifsc: data.ifsc
-        },
-        narration: data.narration || data.description || data.reference
-      });
+      try {
+        gatewayResponse = await createTrustpay24.createPayout({
+          reference: data.reference,
+          amount: data.amount,
+          beneficiary: {
+            name: data.beneficiaryName,
+            accountNumber: data.beneficiaryAccountNumber,
+            ifsc: data.ifsc
+          },
+          narration: data.narration || data.description || data.reference
+        });
+      } catch (error) {
+        if (error.isGatewayError) throw payoutGatewayError(error);
+        throw error;
+      }
       if (!data.paymentId) {
         const remoteId = gatewayResponse.paymentId || gatewayResponse.id;
         if (typeof remoteId === 'string' || typeof remoteId === 'number') {
