@@ -5,7 +5,7 @@ const merchantAuth = require('../../middlewares/merchant-auth');
 const requirePayout = require('../../middlewares/require-payout');
 
 router.get('/docs/page', docsController.getHtmlDocs);
-router.get('/docs',  docsController.getApiDocs);
+router.get('/docs', merchantAuth, docsController.getApiDocs);
 router.use(merchantAuth, requirePayout);
 router.post('/', controller.create);
 router.get('/', controller.listMerchant);
