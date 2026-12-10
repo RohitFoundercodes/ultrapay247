@@ -1,4 +1,5 @@
 const repository = require('./docs-repository');
+const merchantService = require('../merchant/service');
 const path = require('path');
 
 exports.getHtmlDocs = (req, res) => {
@@ -9,6 +10,9 @@ exports.getHtmlDocs = (req, res) => {
 exports.getApiDocs = async (req, res, next) => {
   try {
     const { specification } = await repository.getSpecification();
+    const { payoutApiKey } = await merchantService.getPayoutApiKey(
+      req.user.merchantId
+    );
     const configuredBaseUrl = process.env.PUBLIC_BASE_URL ||
       `${req.protocol}://${req.get('host')}`;
     const baseUrl = new URL(configuredBaseUrl).origin;
@@ -22,7 +26,10 @@ exports.getApiDocs = async (req, res, next) => {
       errorMessages: api.errorMessages
     }));
     res.set('Cache-Control', 'no-store');
-    res.json({ apis });
+    res.json({
+      apis,
+      'Payout-Api-Key': payoutApiKey
+    });
   } catch (error) {
     next(error);
   }
