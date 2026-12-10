@@ -31,6 +31,7 @@ exports.getApiDocs = async (req, res, next) => {
       'Payout-Api-Key': payoutApiKey
     });
   } catch (error) {
+    error.expose = true;
     next(error);
   }
 };
