@@ -98,7 +98,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET   /api/notifications`
 - `PATCH /api/notifications/:id/read`
 - `PATCH /api/notifications/read-all`
-- `GET   /api/admin/notifications`
+- `GET   /api/admin/notifications`f  
 - `PATCH /api/admin/notifications/:id/read`
 - `PATCH /api/admin/notifications/read-all`
 
@@ -1537,9 +1537,9 @@ Provider failures on either payout endpoint use the project's generic
 `{ "error": "..." }` response rather than exposing upstream provider details.
 A provider `503` preserves its `Retry-After` header when supplied.
 
-The payout API documentation is available at `GET /api/payouts/docs` using the
-same `X-Merchant-Code` and `X-Payout-Api-Key` headers, or as a browser page at
-`GET /api/payouts/docs/page`.
+The payout API documentation is available at `GET /api/payouts/docs` using
+merchant authentication (`X-Merchant-Id` and `X-Merchant-Token`) instead of
+payout API credentials, or as a browser page at `GET /api/payouts/docs/page`.
 
 
 curl -X POST https://control.trustpay24.online/api/merchant/v1/payins \
