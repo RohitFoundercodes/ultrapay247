@@ -10,7 +10,7 @@ exports.getDashboard = async (req, res, next) => {
 
 exports.getAdminDashboard = async (req, res, next) => {
   try {
-    res.json(await service.getAdminDashboard());
+    res.json(await service.getAdminDashboard(req.query));
   } catch (error) {
     next(error);
   }

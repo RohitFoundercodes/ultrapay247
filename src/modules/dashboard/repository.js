@@ -98,7 +98,9 @@ exports.getDashboard = async (merchantId, filters) => {
   };
 };
 
-exports.getAdminDashboard = async () => {
+exports.getAdminDashboard = async (filters) => {
+  const payinRange = rangeCondition('created_at', filters.from, filters.to);
+  const payoutRange = rangeCondition('created_at', filters.from, filters.to);
   const [merchantRows, payinRows, payoutRows, settlementRows, walletRows] = await Promise.all([
     db.query(
       `SELECT COUNT(*) AS total_merchants,
@@ -107,24 +109,32 @@ exports.getAdminDashboard = async () => {
     ),
     db.query(
       `SELECT
-        COALESCE(SUM(amount), 0) AS total_payin,
-        COALESCE(SUM(CASE WHEN DATE(created_at)=CURDATE() THEN amount ELSE 0 END), 0) AS today_payin,
+        COALESCE(SUM(CASE WHEN status='succeeded' AND ${payinRange.sql}
+          THEN amount ELSE 0 END), 0) AS total_payin,
+        COALESCE(SUM(CASE WHEN status='succeeded' AND DATE(created_at)=CURDATE()
+          THEN amount ELSE 0 END), 0) AS today_payin,
         COALESCE(SUM(CASE WHEN DATE(created_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)
-          THEN amount ELSE 0 END), 0) AS yesterday_payin,
-        COALESCE(SUM(commission_amount), 0) AS payin_commission
+          AND status='succeeded' THEN amount ELSE 0 END), 0) AS yesterday_payin,
+        COALESCE(SUM(CASE WHEN status='succeeded' AND ${payinRange.sql}
+          THEN commission_amount ELSE 0 END), 0) AS payin_commission
        FROM payments
-       WHERE currency='INR'`
+       WHERE currency='INR'`,
+      [...payinRange.values, ...payinRange.values]
     ),
     db.query(
       `SELECT
-        COALESCE(SUM(amount), 0) AS total_payout,
-        COALESCE(SUM(CASE WHEN DATE(created_at)=CURDATE() THEN amount ELSE 0 END), 0) AS today_payout,
+        COALESCE(SUM(CASE WHEN status='succeeded' AND ${payoutRange.sql}
+          THEN amount ELSE 0 END), 0) AS total_payout,
+        COALESCE(SUM(CASE WHEN status='succeeded' AND DATE(created_at)=CURDATE()
+          THEN amount ELSE 0 END), 0) AS today_payout,
         COALESCE(SUM(CASE WHEN DATE(created_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)
-          THEN amount ELSE 0 END), 0) AS yesterday_payout,
+          AND status='succeeded' THEN amount ELSE 0 END), 0) AS yesterday_payout,
         COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END), 0) AS pending_payout,
-        COALESCE(SUM(commission_amount), 0) AS payout_commission
+        COALESCE(SUM(CASE WHEN status='succeeded' AND ${payoutRange.sql}
+          THEN commission_amount ELSE 0 END), 0) AS payout_commission
        FROM payout_transactions
-       WHERE currency='INR'`
+       WHERE currency='INR'`,
+      [...payoutRange.values, ...payoutRange.values]
     ),
     db.query(
       `SELECT

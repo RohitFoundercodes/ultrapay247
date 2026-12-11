@@ -27,9 +27,6 @@ function filtersFrom(query) {
   if (!query || typeof query !== 'object' || Array.isArray(query)) {
     invalid('Dashboard filters must be query parameters');
   }
-  if (query.merchantId !== undefined) {
-    invalid('Merchant ID cannot be filtered on a merchant dashboard');
-  }
   const from = validDate(queryString(query, 'from'), 'From date');
   const to = validDate(queryString(query, 'to'), 'To date');
   if (from && to && from > to) invalid('From date cannot be after to date');
@@ -56,6 +53,9 @@ function present(row) {
 
 exports.getDashboard = async (merchantId, query) => {
   const filters = filtersFrom(query);
+  if (query && query.merchantId !== undefined) {
+    invalid('Merchant ID cannot be filtered on a merchant dashboard');
+  }
   const result = await repository.getDashboard(merchantId, filters);
   return {
     summary: present(result),
@@ -66,8 +66,9 @@ exports.getDashboard = async (merchantId, query) => {
   };
 };
 
-exports.getAdminDashboard = async () => {
-  const result = await repository.getAdminDashboard();
+exports.getAdminDashboard = async (query) => {
+  const filters = filtersFrom(query);
+  const result = await repository.getAdminDashboard(filters);
   const payinCommission = Number(result.payinCommission || 0);
   const payoutCommission = Number(result.payoutCommission || 0);
   return {
@@ -97,6 +98,10 @@ exports.getAdminDashboard = async () => {
       totalCommission: Math.round((payinCommission + payoutCommission) * 100) / 100,
       payinCommission,
       payoutCommission
+    },
+    filters: {
+      from: filters.from || null,
+      to: filters.to || null
     }
   };
 };
