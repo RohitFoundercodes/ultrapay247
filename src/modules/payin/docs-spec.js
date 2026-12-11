@@ -4,6 +4,10 @@ module.exports = {
     {
       method: 'POST',
       endpointUrl: '/api/payin/request',
+      headers: {
+        'X-Merchant-Id': '<your-merchant-code>',
+        'Content-Type': 'application/json'
+      },
       requestPayload: {
         reference: 'PAY-10001',
         orderId: 'ORDER-10001',
@@ -33,6 +37,10 @@ module.exports = {
     {
       method: 'GET',
       endpointUrl: '/api/payin/request/:id',
+      headers: {
+        'X-Merchant-Id': '<your-merchant-code>',
+        'Content-Type': 'application/json'
+      },
       requestPayload: {},
       response: {
         id: 123,
@@ -51,6 +59,10 @@ module.exports = {
     {
       method: 'GET',
       endpointUrl: '/api/payin/request',
+      headers: {
+        'X-Merchant-Id': '<your-merchant-code>',
+        'Content-Type': 'application/json'
+      },
       requestPayload: {
         status: 'succeeded',
         page: 1,

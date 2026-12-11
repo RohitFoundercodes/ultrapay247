@@ -15,6 +15,10 @@ exports.getApiDocs = async (req, res, next) => {
     const apis = specification.apis.map((api) => ({
       method: api.method,
       endpointUrl: new URL(api.endpointUrl, baseUrl).toString(),
+      headers: {
+        ...api.headers,
+        'X-Merchant-Id': req.user.merchantId
+      },
       requestPayload: api.requestPayload,
       response: api.response,
       errorMessages: api.errorMessages
