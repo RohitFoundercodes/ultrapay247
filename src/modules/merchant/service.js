@@ -85,6 +85,16 @@ function optionalBoolean(value, label, defaultValue) {
   return value;
 }
 
+function generatePayoutApiKey() {
+  const payoutApiKey = `up_payout_live_${crypto.randomBytes(32).toString('hex')}`;
+  return {
+    payoutApiKey,
+    hash: crypto.createHash('sha256').update(payoutApiKey).digest('hex'),
+    last4: payoutApiKey.slice(-4),
+    encrypted: encrypt(payoutApiKey)
+  };
+}
+
 function webhookUrl(value) {
   if (value === undefined || value === null ||
       (typeof value === 'string' && !value.trim())) return null;
@@ -432,6 +442,7 @@ exports.create = async (input) => {
   const passwordHash = merchantPassword;
   const merchantTokenHash = crypto.createHash('sha256').update(merchantToken).digest('hex');
   const merchantTokenEncrypted = encrypt(merchantToken);
+  const payoutApiKey = generatePayoutApiKey();
 
   let merchant;
   try {
@@ -452,6 +463,9 @@ exports.create = async (input) => {
       merchantTokenHash,
       merchantTokenLast4,
       merchantTokenEncrypted,
+      payoutApiKeyHash: payoutApiKey.hash,
+      payoutApiKeyLast4: payoutApiKey.last4,
+      payoutApiKeyEncrypted: payoutApiKey.encrypted,
       payinEnabled,
       payoutEnabled,
       payinCommission,
@@ -474,7 +488,7 @@ exports.create = async (input) => {
     throw error;
   }
 
-  const credentials = { merchantToken };
+  const credentials = { merchantToken, payoutApiKey: payoutApiKey.payoutApiKey };
   if (temporaryPassword) credentials.temporaryPassword = temporaryPassword;
   return {
     merchant: {
@@ -904,13 +918,12 @@ exports.resetToken = async (merchantCode) => {
 };
 
 exports.resetPayoutApiKey = async (merchantCode) => {
-  const payoutApiKey = `up_payout_live_${crypto.randomBytes(32).toString('hex')}`;
-  const keyHash = crypto.createHash('sha256').update(payoutApiKey).digest('hex');
+  const payoutApiKey = generatePayoutApiKey();
   const updated = await repository.resetPayoutApiKey(
     merchantCode,
-    keyHash,
-    payoutApiKey.slice(-4),
-    encrypt(payoutApiKey)
+    payoutApiKey.hash,
+    payoutApiKey.last4,
+    payoutApiKey.encrypted
   );
   if (!updated) {
     const error = new Error('Merchant not found');
@@ -918,7 +931,7 @@ exports.resetPayoutApiKey = async (merchantCode) => {
     throw error;
   }
   const merchant = await exports.getByCode(merchantCode);
-  return { merchantCode, payoutApiKey, updatedAt: merchant.updatedAt };
+  return { merchantCode, payoutApiKey: payoutApiKey.payoutApiKey, updatedAt: merchant.updatedAt };
 };
 
 exports.getPayoutApiKey = async (merchantCode) => {

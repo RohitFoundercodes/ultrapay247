@@ -763,8 +763,13 @@ more than 72 UTF-8 bytes. If supplied, it is stored as a bcrypt hash and is
 never returned by the API. If omitted, the API generates a temporary password
 and returns it once in the create response; securely share it with the
 merchant. In both cases the API generates the merchant ID and API token. The
+create response also includes a dedicated `credentials.payoutApiKey`, used with
+the merchant ID as `X-Merchant-Code` for payout API requests. The merchant
 token is returned only in the create response, stored as a hash, and can be
 used on payment requests with `X-Merchant-Id` and `X-Merchant-Token` headers.
+The payout key is stored as a hash for authentication and encrypted at rest so
+an admin can retrieve it later. The create response is marked `no-store`;
+securely share both credentials with the merchant.
 
 `GET /api/admin/merchants` lists merchants without bank or identity numbers.
 The list supports pagination and filters: `page` (default `1`), `limit` (default
@@ -1512,13 +1517,15 @@ endpoint uses `X-Merchant-Code` and `X-Payout-Api-Key`; it does not require a
 user session, merchant JWT, or `X-Merchant-Token`.
 
 An admin can issue or rotate the dedicated payout key with
-`POST /api/admin/merchants/:merchantId/payout-api-key/reset`. The key is
-stored as a hash for authentication and encrypted at rest so an admin can
-retrieve it later with `GET /api/admin/merchants/:merchantId/payout-api-key`.
-Both responses are marked `no-store`. Keep the key secret and send it only from
-your backend over HTTPS. Keys generated before the encrypted-key migration only
-have a stored hash and cannot be revealed; rotate one time after migrating to
-save a recoverable encrypted copy.
+`POST /api/admin/merchants/:merchantId/payout-api-key/reset`. The key is also
+generated when a merchant is created and returned in that create response.
+Payout keys are stored as a hash for authentication and encrypted at rest so an
+admin can retrieve them later with
+`GET /api/admin/merchants/:merchantId/payout-api-key`. Create, retrieve, and
+reset responses are marked `no-store`. Keep the key secret and send it only
+from your backend over HTTPS. Keys generated before the encrypted-key migration
+only have a stored hash and cannot be revealed; rotate one time after migrating
+to save a recoverable encrypted copy.
 
 ```http
 POST /api/payouts/request

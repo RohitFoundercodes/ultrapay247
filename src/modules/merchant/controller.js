@@ -2,6 +2,7 @@ const service = require('./service');
 
 exports.create = async (req, res, next) => {
   try {
+    res.set('Cache-Control', 'no-store');
     res.status(201).json(await service.create(req.body));
   } catch (error) {
     next(error);
