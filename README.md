@@ -744,6 +744,11 @@ Create a merchant with `POST /api/admin/merchants`:
 }
 ```
 
+The merchant's business, bank, and identity fields (`companyName`, `bankName`,
+`ifsc`, `accountNumber`, `aadhaarCard`, `panCard`, and `gstin`) are optional when
+creating the account. Omit any details that are not available yet; supplied
+values are still validated.
+
 The payin and payout daily limits cap the total amount requested per merchant,
 per currency, per Kolkata calendar day. Pending and successful requests count
 toward the cap; refunded payins also count, while failed requests do not.
@@ -825,6 +830,9 @@ Content-Type: application/json
   "accountNumber": "123456789012"
 }
 ```
+
+For optional business, bank, and identity fields, send `null` or an empty string
+to clear a previously saved value.
 
 The endpoint returns the updated merchant record. Bank and identity values are
 encrypted at rest and are returned in the admin response. Unsupported fields

@@ -22,6 +22,16 @@ function requiredString(data, key, label, maxLength) {
   return value.trim();
 }
 
+function optionalString(data, key, label, maxLength) {
+  const value = data[key];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') invalid(`${label} must be a string`);
+  const normalized = value.trim();
+  if (!normalized) return null;
+  if (normalized.length > maxLength) invalid(`${label} must be at most ${maxLength} characters`);
+  return normalized;
+}
+
 function percentage(value, label) {
   const amount = value === undefined ? 0 : Number(value);
   if (!Number.isFinite(amount) || amount < 0 || amount > 100) {
@@ -264,30 +274,39 @@ function normalizeUpdate(input, allowedFields = merchantUpdateFields) {
     detailUpdates.mobile = mobile;
   }
   if (input.companyName !== undefined) {
-    detailUpdates.companyName = requiredString(input, 'companyName', 'Company name', 150);
+    detailUpdates.companyName = optionalString(input, 'companyName', 'Company name', 150);
   }
   if (input.bankName !== undefined) {
-    detailUpdates.bankName = requiredString(input, 'bankName', 'Bank name', 120);
+    detailUpdates.bankName = optionalString(input, 'bankName', 'Bank name', 120);
   }
   if (input.ifsc !== undefined) {
-    const ifsc = requiredString(input, 'ifsc', 'IFSC', 11).toUpperCase();
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) invalid('IFSC code is invalid');
-    detailUpdates.ifsc = ifsc;
+    const ifsc = optionalString(input, 'ifsc', 'IFSC', 11);
+    const normalizedIfsc = ifsc ? ifsc.toUpperCase() : null;
+    if (normalizedIfsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(normalizedIfsc)) {
+      invalid('IFSC code is invalid');
+    }
+    detailUpdates.ifsc = normalizedIfsc;
   }
   if (input.accountNumber !== undefined) {
-    const accountNumber = requiredString(input, 'accountNumber', 'Account number', 20);
-    if (!/^[0-9]{6,20}$/.test(accountNumber)) invalid('Account number is invalid');
-    detailUpdates.accountNumberEncrypted = encrypt(accountNumber);
+    const accountNumber = optionalString(input, 'accountNumber', 'Account number', 20);
+    if (accountNumber && !/^[0-9]{6,20}$/.test(accountNumber)) {
+      invalid('Account number is invalid');
+    }
+    detailUpdates.accountNumberEncrypted = accountNumber ? encrypt(accountNumber) : null;
   }
   if (input.aadhaarCard !== undefined) {
-    const aadhaar = requiredString(input, 'aadhaarCard', 'Aadhaar number', 20).replace(/\s|-/g, '');
-    if (!/^[0-9]{12}$/.test(aadhaar)) invalid('Aadhaar number must contain 12 digits');
-    detailUpdates.aadhaarEncrypted = encrypt(aadhaar);
+    const value = optionalString(input, 'aadhaarCard', 'Aadhaar number', 20);
+    const aadhaar = value ? value.replace(/\s|-/g, '') : null;
+    if (aadhaar && !/^[0-9]{12}$/.test(aadhaar)) {
+      invalid('Aadhaar number must contain 12 digits');
+    }
+    detailUpdates.aadhaarEncrypted = aadhaar ? encrypt(aadhaar) : null;
   }
   if (input.panCard !== undefined) {
-    const pan = requiredString(input, 'panCard', 'PAN number', 10).toUpperCase();
-    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) invalid('PAN number is invalid');
-    detailUpdates.panEncrypted = encrypt(pan);
+    const value = optionalString(input, 'panCard', 'PAN number', 10);
+    const pan = value ? value.toUpperCase() : null;
+    if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) invalid('PAN number is invalid');
+    detailUpdates.panEncrypted = pan ? encrypt(pan) : null;
   }
   if (input.gstin !== undefined) {
     if (input.gstin !== null && typeof input.gstin !== 'string') invalid('GSTIN must be a string');
@@ -339,12 +358,15 @@ exports.create = async (input) => {
   const name = requiredString(input, 'name', 'Name', 100);
   const mobile = requiredString(input, 'mobile', 'Mobile', 20).replace(/[\s()-]/g, '');
   const email = requiredString(input, 'email', 'Email', 150).toLowerCase();
-  const companyName = requiredString(input, 'companyName', 'Company name', 150);
-  const bankName = requiredString(input, 'bankName', 'Bank name', 120);
-  const ifsc = requiredString(input, 'ifsc', 'IFSC', 11).toUpperCase();
-  const accountNumber = requiredString(input, 'accountNumber', 'Account number', 20);
-  const aadhaarCard = requiredString(input, 'aadhaarCard', 'Aadhaar number', 20).replace(/\s|-/g, '');
-  const panCard = requiredString(input, 'panCard', 'PAN number', 10).toUpperCase();
+  const companyName = optionalString(input, 'companyName', 'Company name', 150);
+  const bankName = optionalString(input, 'bankName', 'Bank name', 120);
+  const ifscValue = optionalString(input, 'ifsc', 'IFSC', 11);
+  const ifsc = ifscValue ? ifscValue.toUpperCase() : null;
+  const accountNumber = optionalString(input, 'accountNumber', 'Account number', 20);
+  const aadhaarValue = optionalString(input, 'aadhaarCard', 'Aadhaar number', 20);
+  const aadhaarCard = aadhaarValue ? aadhaarValue.replace(/\s|-/g, '') : null;
+  const panValue = optionalString(input, 'panCard', 'PAN number', 10);
+  const panCard = panValue ? panValue.toUpperCase() : null;
   if (input.gstin !== undefined && input.gstin !== null && typeof input.gstin !== 'string') {
     invalid('GSTIN must be a string');
   }
@@ -355,10 +377,16 @@ exports.create = async (input) => {
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid('Email address is invalid');
   if (!/^\+?[0-9]{7,15}$/.test(mobile)) invalid('Mobile number is invalid');
-  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) invalid('IFSC code is invalid');
-  if (!/^[0-9]{6,20}$/.test(accountNumber)) invalid('Account number is invalid');
-  if (!/^[0-9]{12}$/.test(aadhaarCard)) invalid('Aadhaar number must contain 12 digits');
-  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panCard)) invalid('PAN number is invalid');
+  if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) invalid('IFSC code is invalid');
+  if (accountNumber && !/^[0-9]{6,20}$/.test(accountNumber)) {
+    invalid('Account number is invalid');
+  }
+  if (aadhaarCard && !/^[0-9]{12}$/.test(aadhaarCard)) {
+    invalid('Aadhaar number must contain 12 digits');
+  }
+  if (panCard && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panCard)) {
+    invalid('PAN number is invalid');
+  }
   if (gstin && (gstin.length > 15 || !/^[0-9A-Z]{15}$/.test(gstin))) invalid('GSTIN is invalid');
   if (!['active', 'inactive', 'suspended'].includes(status)) {
     invalid('Status must be active, inactive, or suspended');
@@ -416,9 +444,9 @@ exports.create = async (input) => {
       companyName,
       bankName,
       ifsc,
-      accountNumberEncrypted: encrypt(accountNumber),
-      aadhaarEncrypted: encrypt(aadhaarCard),
-      panEncrypted: encrypt(panCard),
+      accountNumberEncrypted: accountNumber ? encrypt(accountNumber) : null,
+      aadhaarEncrypted: aadhaarCard ? encrypt(aadhaarCard) : null,
+      panEncrypted: panCard ? encrypt(panCard) : null,
       gstin,
       merchantCode,
       merchantTokenHash,
