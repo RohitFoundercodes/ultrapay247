@@ -306,6 +306,78 @@ exports.getCheckout = async (token) => {
   };
 };
 
+exports.handleTrustpay24Webhook = async (rawBody, signature) => {
+  if (!Buffer.isBuffer(rawBody)) fail('Webhook body must be JSON', 400);
+
+  const secret = (process.env.TRUSTPAY24_WEBHOOK_SECRET || '').trim();
+  if (!secret) fail('TrustPay24 webhook secret is not configured', 503);
+
+  const signatureMatch = typeof signature === 'string'
+    ? signature.match(/^(?:sha256=)?([a-f0-9]{64})$/i)
+    : null;
+  if (!signatureMatch) fail('Invalid webhook signature', 401);
+
+  const expectedSignature = crypto
+    .createHmac('sha256', secret)
+    .update(rawBody)
+    .digest();
+  const suppliedSignature = Buffer.from(signatureMatch[1], 'hex');
+  if (!crypto.timingSafeEqual(expectedSignature, suppliedSignature)) {
+    fail('Invalid webhook signature', 401);
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody.toString('utf8'));
+  } catch (error) {
+    fail('Webhook body must be valid JSON', 400);
+  }
+  if (!event || typeof event !== 'object' || Array.isArray(event)) {
+    fail('Webhook body must be a JSON object', 400);
+  }
+
+  const reference = event.reference;
+  if (typeof reference !== 'string' || !reference.trim() || reference.trim().length > 100) {
+    fail('A valid payment reference is required', 400);
+  }
+  const paymentIdValue = event.paymentId;
+  if (paymentIdValue !== undefined && paymentIdValue !== null &&
+      !['string', 'number'].includes(typeof paymentIdValue)) {
+    fail('Payment ID must be a string or number', 400);
+  }
+  const paymentId = paymentIdValue === undefined || paymentIdValue === null
+    ? null
+    : String(paymentIdValue);
+  if (paymentId && paymentId.length > 100) fail('Payment ID is invalid', 400);
+
+  const providerStatus = event.status;
+  if (typeof providerStatus !== 'string') fail('A payment status is required', 400);
+  const statusMap = {
+    pending: 'pending',
+    processing: 'pending',
+    created: 'pending',
+    success: 'succeeded',
+    succeeded: 'succeeded',
+    paid: 'succeeded',
+    completed: 'succeeded',
+    failed: 'failed',
+    declined: 'failed',
+    cancelled: 'failed',
+    canceled: 'failed',
+    refunded: 'refunded'
+  };
+  const status = statusMap[providerStatus.trim().toLowerCase()];
+  if (!status) fail('Unsupported payment status', 400);
+
+  const payment = await repo.updateTrustpay24Status(
+    reference.trim(),
+    paymentId,
+    status
+  );
+  if (!payment) fail('TrustPay24 payment was not found', 404);
+  return { received: true, reference: reference.trim(), status: payment.status };
+};
+
 exports.getAll = (merchantId) => repo.getAll(merchantId);
 
 exports.getOne = async (merchantId, id) => {

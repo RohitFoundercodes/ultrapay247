@@ -21,6 +21,17 @@ exports.getCheckout = async (req, res, next) => {
   }
 };
 
+exports.trustpay24Webhook = async (req, res, next) => {
+  try {
+    res.json(await service.handleTrustpay24Webhook(
+      req.body,
+      req.get('x-trustpay24-signature')
+    ));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.checkoutPage = (req, res) => {
   res.set({
     'Cache-Control': 'no-store',

@@ -127,6 +127,50 @@ exports.updateStatus = async (merchantId, id, status) => {
   return exports.getOne(merchantId, id);
 };
 
+exports.updateTrustpay24Status = async (reference, paymentId, status) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT p.id, p.status, p.payment_id
+       FROM payments p
+       INNER JOIN payment_gateway_accounts g
+         ON g.id=p.gateway_account_id AND g.gateway_code='TRUSTPAY24'
+       WHERE p.reference=?
+       FOR UPDATE`,
+      [reference]
+    );
+    if (!rows.length || (paymentId && rows[0].payment_id &&
+        String(rows[0].payment_id) !== paymentId)) {
+      await connection.rollback();
+      return null;
+    }
+
+    const currentStatus = rows[0].status;
+    const canTransition = currentStatus === 'pending' &&
+      ['succeeded', 'failed'].includes(status) ||
+      currentStatus === 'succeeded' && status === 'refunded';
+    const nextStatus = canTransition ? status : currentStatus;
+    if (nextStatus !== currentStatus) {
+      await connection.query(
+        'UPDATE payments SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
+        [nextStatus, rows[0].id]
+      );
+    }
+    await connection.commit();
+    return { status: nextStatus };
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back TrustPay24 webhook status update:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
 exports.updateAdminStatus = async (id, updates) => {
   const connection = await db.getConnection();
   try {

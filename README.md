@@ -295,8 +295,31 @@ API when it is behind a reverse proxy; otherwise the request host is used to
 build the URL. The checkout link is a signed, read-only capability and expires
 with the TrustPay checkout (up to 24 hours if the provider omits an expiry).
 The page polls the saved payment status; it does not independently verify UPI
-transfers. Update the payment record only after verifying the result with
-TrustPay.
+transfers. On success it redirects the customer to the HTTPS `returnUrl` from
+the payin request. The browser only sees success after the payment status has
+been updated from a verified TrustPay result.
+
+Configure TrustPay24 to send payment events to
+`POST https://<your-api-host>/api/webhooks/trustpay24`. Set
+`TRUSTPAY24_WEBHOOK_SECRET` in the API environment to the shared webhook secret.
+Send the JSON request body with an `X-TrustPay24-Signature` header containing
+the lowercase or uppercase hex HMAC-SHA256 digest of the exact raw request body
+(the `sha256=<hex>` form is also accepted). The callback accepts this payload:
+
+```json
+{
+  "reference": "merchant-order-123",
+  "paymentId": "provider-payment-456",
+  "status": "succeeded"
+}
+```
+
+`paymentId` is optional. Supported statuses are `pending`, `processing`,
+`created`, `success`, `succeeded`, `paid`, `completed`, `failed`, `declined`,
+`cancelled`, `canceled`, and `refunded`. Duplicate callbacks are safe; only
+pending payments can transition to succeeded or failed, and succeeded payments
+can transition to refunded. Configure the provider to use the exact callback
+signature and payload contract above.
 
 ### Hosted user payin
 

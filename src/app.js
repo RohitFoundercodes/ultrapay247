@@ -32,6 +32,7 @@ app.use(cors({
     ]
 }));
 app.use(apiRateLimit);
+app.use('/api/webhooks', require('./modules/payment/provider-webhook-routes'));
 app.use(express.json());
 
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'UltraPay' }));
