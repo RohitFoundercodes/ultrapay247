@@ -560,7 +560,9 @@ merchant JWT and returns the complete merchant profile, including unmasked
 bank account, Aadhaar, and PAN details. It also returns merchant settings,
 wallet totals, and timestamps. If configured, it includes the merchant's
 `merchantToken` and `payoutApiKey` as readable values; the response is marked
-`no-store`. Both credentials are encrypted at rest. `X-Merchant-Id` and `X-Merchant-Token`
+`no-store`. The response also includes `webhookUrl`, `webhookEnabled`, and
+`webhookSigningSecret` in plain text when configured. Credentials are encrypted
+at rest. `X-Merchant-Id` and `X-Merchant-Token`
 credentials cannot be used for this endpoint. Admin tokens are rejected by
 merchant-authenticated APIs. Merchant JWTs are issued only for active merchant accounts; invalid
 credentials and inactive accounts receive the same `401 Invalid credentials`

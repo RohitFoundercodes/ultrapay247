@@ -237,6 +237,11 @@ function presentFullProfile(row, includeApiCredentials = false) {
     profile.payoutApiKey = row.payout_api_key_encrypted
       ? decrypt(row.payout_api_key_encrypted)
       : null;
+    profile.webhookUrl = row.webhook_url || null;
+    profile.webhookEnabled = Boolean(row.webhook_enabled);
+    profile.webhookSigningSecret = row.webhook_signing_secret_encrypted
+      ? decrypt(row.webhook_signing_secret_encrypted)
+      : null;
   }
   return profile;
 }

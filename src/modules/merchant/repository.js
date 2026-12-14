@@ -181,6 +181,8 @@ exports.getProfileById = async (merchantId) => {
       d.payout_daily_limit, d.payout_min_amount, d.payout_max_amount,
       d.merchant_token_encrypted,
       d.payout_api_key_encrypted,
+      d.webhook_url, d.webhook_enabled,
+      d.webhook_signing_secret_encrypted,
       d.direct_fund_commission_enabled, d.direct_fund_commission_percent,
       m.created_at, m.updated_at,
       d.created_at AS details_created_at, d.updated_at AS details_updated_at,
