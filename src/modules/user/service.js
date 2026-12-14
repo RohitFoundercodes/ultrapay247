@@ -88,6 +88,9 @@ exports.updateProfile = async (merchantId, input) =>
 exports.getProfileById = async (merchantId) =>
   merchantService.getProfileById(merchantId);
 
+exports.getWebhooks = async (merchantId) =>
+  merchantService.getWebhooks(merchantId);
+
 exports.getWebhookUrl = async (merchantId) =>
   merchantService.getWebhookUrl(merchantId);
 

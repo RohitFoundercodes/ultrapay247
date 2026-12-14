@@ -815,6 +815,49 @@ exports.updateProfile = async (merchantId, input) => {
   };
 };
 
+exports.getWebhooks = async (merchantId) => {
+  const config = await repository.getWebhookConfigsById(merchantId);
+  if (!config) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+
+  return {
+    deliveryImplemented: false,
+    webhooks: [
+      {
+        type: 'payin',
+        url: config.webhook_url || null,
+        enabled: Boolean(config.webhook_enabled),
+        possibleStatuses: ['pending', 'succeeded', 'failed', 'refunded'],
+        payload: {
+          reference: 'PAYIN_REFERENCE',
+          orderId: 'ORDER_ID',
+          amount: 100,
+          currency: 'INR',
+          status: 'succeeded',
+          updatedAt: '2026-01-01T00:00:00.000Z'
+        }
+      },
+      {
+        type: 'payout',
+        url: config.payout_webhook_url || null,
+        enabled: Boolean(config.payout_webhook_enabled),
+        possibleStatuses: ['pending', 'succeeded', 'failed'],
+        payload: {
+          reference: 'PAYOUT_REFERENCE',
+          orderId: 'ORDER_ID',
+          amount: 100,
+          currency: 'INR',
+          status: 'succeeded',
+          updatedAt: '2026-01-01T00:00:00.000Z'
+        }
+      }
+    ]
+  };
+};
+
 exports.getWebhookUrl = async (merchantId) => {
   const row = await repository.getWebhookUrlById(merchantId);
   if (!row) {

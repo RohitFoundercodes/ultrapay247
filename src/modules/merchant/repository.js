@@ -220,6 +220,15 @@ exports.getPayoutWebhookUrlById = async (merchantId) => {
   return rows[0];
 };
 
+exports.getWebhookConfigsById = async (merchantId) => {
+  const [rows] = await db.query(
+    `SELECT webhook_url, webhook_enabled, payout_webhook_url, payout_webhook_enabled
+     FROM merchant_details WHERE merchant_id=?`,
+    [merchantId]
+  );
+  return rows[0];
+};
+
 exports.getPayinGatewayAssignmentByCode = async (merchantCode) => {
   const [rows] = await db.query(
     `SELECT d.merchant_code, d.payin_gateway_account_id,

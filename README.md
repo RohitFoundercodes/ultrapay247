@@ -7,6 +7,7 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /health`
 - `POST /api/auth/register`
 - `POST /api/auth/login`
+- `GET /api/auth/webhooks`
 - `GET /api/auth/webhook`
 - `PATCH /api/auth/webhook`
 - `GET /api/auth/payout-webhook`
@@ -600,6 +601,54 @@ Update the merchant's own profile with `PATCH /api/auth/me`. Only `name`,
 
 Merchants manage their payment webhook destination with these endpoints, which
 require the merchant's JWT:
+
+```http
+GET /api/auth/webhooks
+Authorization: Bearer <merchant-token>
+```
+
+This read-only endpoint lists both the payin and payout webhook configurations,
+the possible transaction statuses, and a representative payload for each. The
+payloads show the fields available for a future notification; webhook delivery
+is not implemented yet.
+
+```json
+{
+  "deliveryImplemented": false,
+  "webhooks": [
+    {
+      "type": "payin",
+      "url": "https://merchant.example.com/payment-updates",
+      "enabled": true,
+      "possibleStatuses": ["pending", "succeeded", "failed", "refunded"],
+      "payload": {
+        "reference": "PAYIN_REFERENCE",
+        "orderId": "ORDER_ID",
+        "amount": 100,
+        "currency": "INR",
+        "status": "succeeded",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "type": "payout",
+      "url": "https://merchant.example.com/payout-updates",
+      "enabled": true,
+      "possibleStatuses": ["pending", "succeeded", "failed"],
+      "payload": {
+        "reference": "PAYOUT_REFERENCE",
+        "orderId": "ORDER_ID",
+        "amount": 100,
+        "currency": "INR",
+        "status": "succeeded",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      }
+    }
+  ]
+}
+```
+
+The existing individual URL endpoints are also available:
 
 ```http
 GET /api/auth/webhook

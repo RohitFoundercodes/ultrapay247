@@ -27,6 +27,15 @@ exports.updateMe = async (req, res, next) => {
   }
 };
 
+exports.getWebhooks = async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await service.getWebhooks(req.user.id));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.getWebhookUrl = async (req, res, next) => {
   try {
     res.json(await service.getWebhookUrl(req.user.id));
