@@ -242,6 +242,11 @@ function presentFullProfile(row, includeApiCredentials = false) {
     profile.webhookSigningSecret = row.webhook_signing_secret_encrypted
       ? decrypt(row.webhook_signing_secret_encrypted)
       : null;
+    profile.payoutWebhookUrl = row.payout_webhook_url || null;
+    profile.payoutWebhookEnabled = Boolean(row.payout_webhook_enabled);
+    profile.payoutWebhookSigningSecret = row.payout_webhook_signing_secret_encrypted
+      ? decrypt(row.payout_webhook_signing_secret_encrypted)
+      : null;
   }
   return profile;
 }
@@ -898,6 +903,84 @@ exports.updateWebhookConfig = async (merchantId, input) => {
     url: config.webhook_url || null,
     enabled: Boolean(config.webhook_enabled),
     signingSecretConfigured: Boolean(config.webhook_signing_secret_encrypted),
+    signingSecret: secretMode === 'replace' || config.signingSecretCreated
+      ? secretForResponse
+      : null
+  };
+};
+
+exports.getPayoutWebhookUrl = async (merchantId) => {
+  const row = await repository.getPayoutWebhookUrlById(merchantId);
+  if (!row) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  return { payoutWebhookUrl: row.payout_webhook_url || null };
+};
+
+exports.updatePayoutWebhookConfig = async (merchantId, input) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    invalid('A payout webhook configuration object is required');
+  }
+  for (const field of Object.keys(input)) {
+    if (!['url', 'enabled', 'signingSecret'].includes(field)) {
+      invalid(`Field ${field} cannot be updated`);
+    }
+  }
+  if (!Object.prototype.hasOwnProperty.call(input, 'url')) {
+    invalid('A payout webhook URL is required');
+  }
+  if (typeof input.enabled !== 'boolean') {
+    invalid('Payout webhook enabled must be true or false');
+  }
+
+  const url = webhookUrl(input.url);
+  if (input.enabled && !url) {
+    invalid('A payout webhook URL is required when payout webhooks are enabled');
+  }
+
+  let secretForResponse = null;
+  let signingSecretEncrypted;
+  let secretMode = 'keep';
+  if (Object.prototype.hasOwnProperty.call(input, 'signingSecret')) {
+    const secret = input.signingSecret;
+    if (secret === null || (typeof secret === 'string' && !secret.trim())) {
+      if (input.enabled) {
+        invalid('A signing secret is required when payout webhooks are enabled');
+      }
+      secretMode = 'clear';
+    } else {
+      if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32 ||
+          Buffer.byteLength(secret, 'utf8') > 256) {
+        invalid('Signing secret must be between 32 and 256 UTF-8 bytes');
+      }
+      secretForResponse = secret;
+      signingSecretEncrypted = encrypt(secret);
+      secretMode = 'replace';
+    }
+  } else if (input.enabled) {
+    secretForResponse = crypto.randomBytes(32).toString('hex');
+    signingSecretEncrypted = encrypt(secretForResponse);
+    secretMode = 'if_missing';
+  }
+
+  const config = await repository.updatePayoutWebhookConfigById(merchantId, {
+    url,
+    enabled: input.enabled,
+    signingSecretEncrypted,
+    secretMode
+  });
+  if (!config) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+
+  return {
+    url: config.payout_webhook_url || null,
+    enabled: Boolean(config.payout_webhook_enabled),
+    signingSecretConfigured: Boolean(config.payout_webhook_signing_secret_encrypted),
     signingSecret: secretMode === 'replace' || config.signingSecretCreated
       ? secretForResponse
       : null

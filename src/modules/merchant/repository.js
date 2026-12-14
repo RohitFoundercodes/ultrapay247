@@ -183,6 +183,8 @@ exports.getProfileById = async (merchantId) => {
       d.payout_api_key_encrypted,
       d.webhook_url, d.webhook_enabled,
       d.webhook_signing_secret_encrypted,
+      d.payout_webhook_url, d.payout_webhook_enabled,
+      d.payout_webhook_signing_secret_encrypted,
       d.direct_fund_commission_enabled, d.direct_fund_commission_percent,
       m.created_at, m.updated_at,
       d.created_at AS details_created_at, d.updated_at AS details_updated_at,
@@ -205,6 +207,14 @@ exports.getProfileById = async (merchantId) => {
 exports.getWebhookUrlById = async (merchantId) => {
   const [rows] = await db.query(
     'SELECT webhook_url FROM merchant_details WHERE merchant_id=?',
+    [merchantId]
+  );
+  return rows[0];
+};
+
+exports.getPayoutWebhookUrlById = async (merchantId) => {
+  const [rows] = await db.query(
+    'SELECT payout_webhook_url FROM merchant_details WHERE merchant_id=?',
     [merchantId]
   );
   return rows[0];
@@ -499,6 +509,61 @@ exports.updateWebhookConfigById = async (
       await connection.rollback();
     } catch (rollbackError) {
       console.error('Failed to roll back merchant webhook configuration:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
+exports.updatePayoutWebhookConfigById = async (
+  merchantId,
+  { url, enabled, signingSecretEncrypted, secretMode }
+) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT payout_webhook_signing_secret_encrypted
+       FROM merchant_details WHERE merchant_id=? FOR UPDATE`,
+      [merchantId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return null;
+    }
+
+    let storedSecret = rows[0].payout_webhook_signing_secret_encrypted;
+    let signingSecretCreated = false;
+    if (secretMode === 'replace') {
+      storedSecret = signingSecretEncrypted;
+    } else if (secretMode === 'clear') {
+      storedSecret = null;
+    } else if (secretMode === 'if_missing' && !storedSecret) {
+      storedSecret = signingSecretEncrypted;
+      signingSecretCreated = true;
+    }
+
+    await connection.query(
+      `UPDATE merchant_details
+       SET payout_webhook_url=?, payout_webhook_enabled=?,
+         payout_webhook_signing_secret_encrypted=?, updated_at=CURRENT_TIMESTAMP
+       WHERE merchant_id=?`,
+      [url, enabled, storedSecret, merchantId]
+    );
+    const [[config]] = await connection.query(
+      `SELECT payout_webhook_url, payout_webhook_enabled,
+         payout_webhook_signing_secret_encrypted
+       FROM merchant_details WHERE merchant_id=?`,
+      [merchantId]
+    );
+    await connection.commit();
+    return { ...config, signingSecretCreated };
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back merchant payout webhook configuration:', rollbackError.message);
     }
     throw error;
   } finally {

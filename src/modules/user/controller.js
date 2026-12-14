@@ -51,6 +51,24 @@ exports.updateWebhookConfig = async (req, res, next) => {
   }
 };
 
+exports.getPayoutWebhookUrl = async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await service.getPayoutWebhookUrl(req.user.id));
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updatePayoutWebhookConfig = async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await service.updatePayoutWebhookConfig(req.user.id, req.body));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.changePassword = async (req, res, next) => {
   try {
     res.json(await service.changePassword(req.user.id, req.body));

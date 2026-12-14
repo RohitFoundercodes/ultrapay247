@@ -8,6 +8,7 @@ router.post('/register', registrationRateLimit, ctrl.register);
 router.post('/login', loginRateLimit, ctrl.login);
 router.get('/webhook', requireMerchantJwt, merchantAuth, ctrl.getWebhookUrl);
 router.patch('/webhook', requireMerchantJwt, merchantAuth, ctrl.updateWebhookUrl);
+router.get('/payout-webhook', requireMerchantJwt, merchantAuth, ctrl.getPayoutWebhookUrl);
 router.get('/me', requireMerchantJwt, merchantAuth, ctrl.me);
 router.patch('/me', merchantAuth, ctrl.updateMe);
 router.patch('/change-password', merchantAuth, ctrl.changePassword);

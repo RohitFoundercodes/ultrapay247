@@ -9,7 +9,9 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `POST /api/auth/login`
 - `GET /api/auth/webhook`
 - `PATCH /api/auth/webhook`
+- `GET /api/auth/payout-webhook`
 - `PATCH /api/merchant/webhook`
+- `PATCH /api/merchant/payout-webhook`
 - `GET /api/auth/me`
 - `PATCH /api/auth/me`
 - `PATCH /api/auth/change-password`
@@ -561,9 +563,10 @@ bank account, Aadhaar, and PAN details. It also returns merchant settings,
 wallet totals, and timestamps. If configured, it includes the merchant's
 `merchantToken` and `payoutApiKey` as readable values; the response is marked
 `no-store`. The response also includes `webhookUrl`, `webhookEnabled`, and
-`webhookSigningSecret` in plain text when configured. Credentials are encrypted
-at rest. `X-Merchant-Id` and `X-Merchant-Token`
-credentials cannot be used for this endpoint. Admin tokens are rejected by
+`webhookSigningSecret` in plain text when configured, as well as
+`payoutWebhookUrl`, `payoutWebhookEnabled`, and `payoutWebhookSigningSecret`.
+These credentials are encrypted at rest. `X-Merchant-Id` and
+`X-Merchant-Token` cannot be used for this endpoint. Admin tokens are rejected by
 merchant-authenticated APIs. Merchant JWTs are issued only for active merchant accounts; invalid
 credentials and inactive accounts receive the same `401 Invalid credentials`
 response. The profile includes `payinUrl`, formed by appending that merchant's
@@ -595,8 +598,8 @@ Update the merchant's own profile with `PATCH /api/auth/me`. Only `name`,
 }
 ```
 
-Merchants manage their own webhook destination separately; these endpoints do
-not change the existing profile API. Both require the merchant's JWT:
+Merchants manage their payment webhook destination with these endpoints, which
+require the merchant's JWT:
 
 ```http
 GET /api/auth/webhook
@@ -637,7 +640,38 @@ be at most 2048 characters; provided signing secrets must be 32-256 bytes.
 ```
 
 The destination and signing configuration are stored per merchant. Payment
-webhook delivery is not implemented yet.
+and payout webhook delivery are not implemented yet.
+
+Payout webhook configuration is separate from the payment webhook configuration.
+Both endpoints require the merchant's JWT:
+
+```http
+GET /api/auth/payout-webhook
+Authorization: Bearer <merchant-token>
+```
+
+```json
+{ "payoutWebhookUrl": null }
+```
+
+Set or clear the payout webhook destination with `PATCH /api/merchant/payout-webhook`:
+
+```http
+PATCH /api/merchant/payout-webhook
+Authorization: Bearer <merchant-token>
+Content-Type: application/json
+
+{
+  "url": "https://merchant.example.com/payout-updates",
+  "enabled": true
+}
+```
+
+It accepts the same URL and signing-secret validation as the payment webhook
+configuration. The signing secret is generated and returned once when first
+enabled, can be rotated with `signingSecret`, and is encrypted at rest. The
+merchant profile also returns `payoutWebhookUrl`, `payoutWebhookEnabled`, and
+`payoutWebhookSigningSecret` in plain text to the authenticated merchant.
 
 Merchants and admins can change their own password using
 `PATCH /api/auth/change-password` and `PATCH /api/admin/change-password`,
