@@ -246,24 +246,36 @@ exports.getPayinIntegrationAccount = async (idValue) => {
 };
 
 exports.getMerchantTrustpayPayinAccount = async (merchantId) => {
-  const account = await repository.getMerchantPayinGatewayAccount(merchantId);
-  if (!account || !account.payin_gateway_account_id) {
-    invalid('No payin gateway is assigned to this merchant', 409);
-  }
-  if (account.status !== 'enabled' || !['payin', 'both'].includes(account.direction)) {
-    invalid('The merchant payin gateway is disabled or not configured for payins', 409);
-  }
-  if (account.gateway_code !== 'TRUSTPAY24') {
-    invalid('The merchant payin gateway must be TRUSTPAY24 for hosted user payins', 409);
-  }
+  const account = await merchantRepository.getNextMerchantGatewayById(
+    merchantId,
+    'payin',
+    'TRUSTPAY24'
+  );
+  if (!account) invalid('No enabled TrustPay24 payin gateway is assigned to this merchant', 409);
   const paymentMethods = parsePaymentMethods(account.payment_methods);
   if (!paymentMethods.some(method => String(method).toUpperCase() === 'UPI')) {
-    invalid('The assigned TRUSTPAY24 gateway must have UPI enabled', 409);
+    invalid('The assigned TrustPay24 gateway must have UPI enabled', 409);
   }
   return {
-    id: parseId(String(account.payin_gateway_account_id)),
+    id: parseId(String(account.gateway_account_id)),
     code: account.gateway_code,
     method: 'UPI'
+  };
+};
+
+exports.getNextMerchantPayinIntegrationAccount = async (merchantId) => {
+  const account = await merchantRepository.getNextMerchantGatewayById(merchantId, 'payin');
+  if (!account) {
+    const assigned = await repository.getMerchantPayinGatewayAccount(merchantId);
+    if (assigned && assigned.payin_gateway_account_id) {
+      invalid('The merchant has no enabled assigned payin gateways', 409);
+    }
+    return null;
+  }
+  return {
+    id: parseId(String(account.gateway_account_id)),
+    code: account.gateway_code,
+    paymentMethods: parsePaymentMethods(account.payment_methods)
   };
 };
 
@@ -276,15 +288,13 @@ exports.getPayoutIntegrationAccount = async (idValue) => {
 };
 
 exports.getMerchantPayoutIntegrationAccountByCode = async (merchantCode) => {
-  const account = await merchantRepository.getPayoutGatewayAssignmentByCode(merchantCode);
-  if (!account || !account.payout_gateway_account_id) {
-    invalid('No payout gateway is assigned to this merchant', 409);
-  }
-  if (account.status !== 'enabled' || !['payout', 'both'].includes(account.direction)) {
-    invalid('The merchant assigned gateway is not enabled for payouts', 409);
-  }
+  const account = await merchantRepository.getNextMerchantGatewayByCode(
+    merchantCode,
+    'payout'
+  );
+  if (!account) invalid('No enabled payout gateway is assigned to this merchant', 409);
   return {
-    id: parseId(String(account.payout_gateway_account_id)),
+    id: parseId(String(account.gateway_account_id)),
     code: account.gateway_code
   };
 };

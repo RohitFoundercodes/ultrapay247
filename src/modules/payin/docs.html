@@ -72,13 +72,13 @@ Content-Type: application/json</code></pre>
 
     <section>
       <h2>POST /api/payin/request</h2>
+      <p class="note">If <code>gatewayAccountId</code> is omitted, the next enabled gateway assigned to this merchant is selected in round-robin order. An explicit ID continues to select that gateway directly.</p>
       <h3>Request payload</h3>
       <pre><code>{
   "reference": "PAY-10001",
   "orderId": "ORDER-10001",
   "amount": 2500.00,
-  "currency": "INR",
-  "gatewayAccountId": 1
+  "currency": "INR"
 }</code></pre>
       <h3>Response</h3>
       <pre><code>{

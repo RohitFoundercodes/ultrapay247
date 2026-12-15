@@ -12,9 +12,9 @@ module.exports = {
         reference: 'PAY-10001',
         orderId: 'ORDER-10001',
         amount: 2500,
-        currency: 'INR',
-        gatewayAccountId: 1
+        currency: 'INR'
       },
+      description: 'gatewayAccountId is optional. When omitted, the next enabled assigned payin gateway is selected in round-robin order.',
       response: {
         id: 123,
         reference: 'PAY-10001',

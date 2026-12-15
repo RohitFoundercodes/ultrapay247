@@ -79,6 +79,26 @@ function nullableAmount(value) {
   return value === null || value === undefined ? null : Number(value);
 }
 
+function gatewayIds(value, field) {
+  const entries = Array.isArray(value) ? value : [value];
+  if (entries.length > 20) invalid(`${field} cannot contain more than 20 gateway IDs`);
+  const ids = entries.map((entry) => {
+    if ((typeof entry !== 'number' && typeof entry !== 'string') ||
+        !/^[1-9][0-9]*$/.test(String(entry)) ||
+        !Number.isSafeInteger(Number(entry))) {
+      invalid(`${field} must contain positive integer gateway IDs`);
+    }
+    return Number(entry);
+  });
+  if (new Set(ids).size !== ids.length) invalid(`${field} must not contain duplicate gateway IDs`);
+  return ids;
+}
+
+function presentGatewayIds(value) {
+  if (value === null || value === undefined || value === '') return [];
+  return String(value).split(',').map(Number).filter(Number.isSafeInteger);
+}
+
 function optionalBoolean(value, label, defaultValue) {
   if (value === undefined) return defaultValue;
   if (typeof value !== 'boolean') invalid(`${label} must be true or false`);
@@ -184,10 +204,16 @@ function present(row) {
     status: row.status,
     payinEnabled: Boolean(row.payin_enabled),
     payoutEnabled: Boolean(row.payout_enabled),
+    payinGatewayAccountId: row.payin_gateway_account_id === null ||
+      row.payin_gateway_account_id === undefined
+      ? null
+      : Number(row.payin_gateway_account_id),
     payoutGatewayAccountId: row.payout_gateway_account_id === null ||
       row.payout_gateway_account_id === undefined
       ? null
       : Number(row.payout_gateway_account_id),
+    payinGatewayAccountIds: presentGatewayIds(row.payin_gateway_account_ids),
+    payoutGatewayAccountIds: presentGatewayIds(row.payout_gateway_account_ids),
     payinCommission: Number(row.payin_commission),
     payoutCommission: Number(row.payout_commission),
     payinDailyLimit: nullableAmount(row.payin_daily_limit),
@@ -676,21 +702,21 @@ exports.updateDetails = (merchantCode, input) =>
   updateMerchant(merchantCode, input, merchantDetailUpdateFields);
 
 function presentPayinGatewayAssignment(row) {
-  const gatewayId = row.payin_gateway_account_id === null
-    ? null
-    : Number(row.payin_gateway_account_id);
+  const gateways = row.gateways.map(gateway => ({
+    id: Number(gateway.gateway_account_id),
+    providerName: gateway.provider_name,
+    code: gateway.gateway_code,
+    direction: gateway.direction,
+    paymentMethods: gateway.payment_methods
+      ? (Array.isArray(gateway.payment_methods) ? gateway.payment_methods : JSON.parse(gateway.payment_methods))
+      : [],
+    status: gateway.status
+  }));
   return {
     merchantId: row.merchant_code,
-    gateway: gatewayId === null ? null : {
-      id: gatewayId,
-      providerName: row.provider_name,
-      code: row.gateway_code,
-      direction: row.direction,
-      paymentMethods: row.payment_methods
-        ? (Array.isArray(row.payment_methods) ? row.payment_methods : JSON.parse(row.payment_methods))
-        : [],
-      status: row.status
-    }
+    gateway: gateways[0] || null,
+    gateways,
+    gatewayAccountIds: gateways.map(gateway => gateway.id)
   };
 }
 
@@ -706,32 +732,38 @@ exports.getPayinGatewayAssignment = async (merchantCode) => {
 
 exports.assignPayinGateway = async (merchantCode, input, adminId) => {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      !Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId')) {
-    invalid('A gatewayAccountId field is required');
+      (!Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId') &&
+       !Object.prototype.hasOwnProperty.call(input, 'gatewayAccountIds'))) {
+    invalid('A gatewayAccountId or gatewayAccountIds field is required');
   }
   for (const field of Object.keys(input)) {
-    if (field !== 'gatewayAccountId') invalid(`Field ${field} cannot be updated`);
-  }
-
-  let gatewayAccountId = null;
-  if (input.gatewayAccountId !== null) {
-    const value = input.gatewayAccountId;
-    if ((typeof value !== 'number' && typeof value !== 'string') ||
-        !/^[1-9][0-9]*$/.test(String(value)) ||
-        !Number.isSafeInteger(Number(value))) {
-      invalid('Gateway account ID must be a positive integer or null');
-    }
-    gatewayAccountId = Number(value);
-    const account = await gatewayService.getPayinIntegrationAccount(gatewayAccountId);
-    if (account.code !== 'TRUSTPAY24') {
-      invalid('Only TRUSTPAY24 can be assigned for hosted user payins');
-    }
-    if (!account.paymentMethods.some(method => String(method).toUpperCase() === 'UPI')) {
-      invalid('The assigned TRUSTPAY24 gateway must have UPI enabled');
+    if (!['gatewayAccountId', 'gatewayAccountIds'].includes(field)) {
+      invalid(`Field ${field} cannot be updated`);
     }
   }
+  if (Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId') &&
+      Object.prototype.hasOwnProperty.call(input, 'gatewayAccountIds')) {
+    invalid('Provide gatewayAccountId or gatewayAccountIds, not both');
+  }
 
-  if (!(await repository.assignPayinGatewayByCode(merchantCode, gatewayAccountId, adminId))) {
+  let gatewayAccountIds;
+  if (Object.prototype.hasOwnProperty.call(input, 'gatewayAccountIds')) {
+    if (!Array.isArray(input.gatewayAccountIds)) invalid('gatewayAccountIds must be an array');
+    gatewayAccountIds = gatewayIds(input.gatewayAccountIds, 'gatewayAccountIds');
+  } else {
+    gatewayAccountIds = input.gatewayAccountId === null
+      ? []
+      : gatewayIds(input.gatewayAccountId, 'gatewayAccountId');
+  }
+  for (const id of gatewayAccountIds) {
+    const account = await gatewayService.getPayinIntegrationAccount(id);
+    if (account.code === 'TRUSTPAY24' &&
+        !account.paymentMethods.some(method => String(method).toUpperCase() === 'UPI')) {
+      invalid('Assigned TRUSTPAY24 gateways must have UPI enabled');
+    }
+  }
+
+  if (!(await repository.assignPayinGatewayByCode(merchantCode, gatewayAccountIds, adminId))) {
     const error = new Error('Merchant not found');
     error.status = 404;
     throw error;
@@ -740,21 +772,21 @@ exports.assignPayinGateway = async (merchantCode, input, adminId) => {
 };
 
 function presentPayoutGatewayAssignment(row) {
-  const gatewayId = row.payout_gateway_account_id === null
-    ? null
-    : Number(row.payout_gateway_account_id);
+  const gateways = row.gateways.map(gateway => ({
+    id: Number(gateway.gateway_account_id),
+    providerName: gateway.provider_name,
+    code: gateway.gateway_code,
+    direction: gateway.direction,
+    paymentMethods: gateway.payment_methods
+      ? (Array.isArray(gateway.payment_methods) ? gateway.payment_methods : JSON.parse(gateway.payment_methods))
+      : [],
+    status: gateway.status
+  }));
   return {
     merchantId: row.merchant_code,
-    gateway: gatewayId === null ? null : {
-      id: gatewayId,
-      providerName: row.provider_name,
-      code: row.gateway_code,
-      direction: row.direction,
-      paymentMethods: row.payment_methods
-        ? (Array.isArray(row.payment_methods) ? row.payment_methods : JSON.parse(row.payment_methods))
-        : [],
-      status: row.status
-    }
+    gateway: gateways[0] || null,
+    gateways,
+    gatewayAccountIds: gateways.map(gateway => gateway.id)
   };
 }
 
@@ -770,26 +802,34 @@ exports.getPayoutGatewayAssignment = async (merchantCode) => {
 
 exports.assignPayoutGateway = async (merchantCode, input, adminId) => {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      !Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId')) {
-    invalid('A gatewayAccountId field is required');
+      (!Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId') &&
+       !Object.prototype.hasOwnProperty.call(input, 'gatewayAccountIds'))) {
+    invalid('A gatewayAccountId or gatewayAccountIds field is required');
   }
   for (const field of Object.keys(input)) {
-    if (field !== 'gatewayAccountId') invalid(`Field ${field} cannot be updated`);
-  }
-
-  let gatewayAccountId = null;
-  if (input.gatewayAccountId !== null) {
-    const value = input.gatewayAccountId;
-    if ((typeof value !== 'number' && typeof value !== 'string') ||
-        !/^[1-9][0-9]*$/.test(String(value)) ||
-        !Number.isSafeInteger(Number(value))) {
-      invalid('Gateway account ID must be a positive integer or null');
+    if (!['gatewayAccountId', 'gatewayAccountIds'].includes(field)) {
+      invalid(`Field ${field} cannot be updated`);
     }
-    gatewayAccountId = Number(value);
-    await gatewayService.getPayoutIntegrationAccount(gatewayAccountId);
+  }
+  if (Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId') &&
+      Object.prototype.hasOwnProperty.call(input, 'gatewayAccountIds')) {
+    invalid('Provide gatewayAccountId or gatewayAccountIds, not both');
   }
 
-  if (!(await repository.assignPayoutGatewayByCode(merchantCode, gatewayAccountId, adminId))) {
+  let gatewayAccountIds;
+  if (Object.prototype.hasOwnProperty.call(input, 'gatewayAccountIds')) {
+    if (!Array.isArray(input.gatewayAccountIds)) invalid('gatewayAccountIds must be an array');
+    gatewayAccountIds = gatewayIds(input.gatewayAccountIds, 'gatewayAccountIds');
+  } else {
+    gatewayAccountIds = input.gatewayAccountId === null
+      ? []
+      : gatewayIds(input.gatewayAccountId, 'gatewayAccountId');
+  }
+  for (const id of gatewayAccountIds) {
+    await gatewayService.getPayoutIntegrationAccount(id);
+  }
+
+  if (!(await repository.assignPayoutGatewayByCode(merchantCode, gatewayAccountIds, adminId))) {
     const error = new Error('Merchant not found');
     error.status = 404;
     throw error;

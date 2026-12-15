@@ -105,7 +105,15 @@ exports.getAll = async ({ search, status, payinEnabled, payoutEnabled, limit, of
     db.query(
       `SELECT m.id, d.merchant_code,m.password, m.name, m.email, d.mobile, d.company_name,
         m.status, d.payin_enabled, d.payout_enabled, d.payin_commission,
-        d.payout_gateway_account_id,
+        d.payin_gateway_account_id, d.payout_gateway_account_id,
+        (SELECT GROUP_CONCAT(a.gateway_account_id ORDER BY a.position SEPARATOR ',')
+         FROM merchant_gateway_assignments a
+         WHERE a.merchant_id=d.merchant_id AND a.direction='payin')
+          AS payin_gateway_account_ids,
+        (SELECT GROUP_CONCAT(a.gateway_account_id ORDER BY a.position SEPARATOR ',')
+         FROM merchant_gateway_assignments a
+         WHERE a.merchant_id=d.merchant_id AND a.direction='payout')
+          AS payout_gateway_account_ids,
         d.payout_commission, d.payin_daily_limit, d.payin_min_amount,
         d.payin_max_amount, d.payout_daily_limit, d.payout_min_amount,
         d.payout_max_amount, d.direct_fund_commission_enabled,
@@ -150,7 +158,16 @@ exports.getByCode = async (merchantCode) => {
     `SELECT m.id, d.merchant_code,m.password, m.name, m.email, d.mobile, d.company_name,
       m.status, d.bank_name, d.ifsc, d.account_number_encrypted,
       d.aadhaar_encrypted, d.pan_encrypted, d.gstin, d.payin_enabled,
-      d.payout_enabled, d.payout_gateway_account_id, d.payin_commission, d.payout_commission,
+      d.payout_enabled, d.payin_gateway_account_id, d.payout_gateway_account_id,
+      d.payin_commission, d.payout_commission,
+      (SELECT GROUP_CONCAT(a.gateway_account_id ORDER BY a.position SEPARATOR ',')
+       FROM merchant_gateway_assignments a
+       WHERE a.merchant_id=d.merchant_id AND a.direction='payin')
+        AS payin_gateway_account_ids,
+      (SELECT GROUP_CONCAT(a.gateway_account_id ORDER BY a.position SEPARATOR ',')
+       FROM merchant_gateway_assignments a
+       WHERE a.merchant_id=d.merchant_id AND a.direction='payout')
+        AS payout_gateway_account_ids,
       d.payin_daily_limit, d.payin_min_amount, d.payin_max_amount,
       d.payout_daily_limit, d.payout_min_amount, d.payout_max_amount,
       d.direct_fund_commission_enabled, d.direct_fund_commission_percent,
@@ -177,7 +194,16 @@ exports.getProfileById = async (merchantId) => {
     `SELECT m.id, d.merchant_code,m.password, m.name, m.email, d.mobile, d.company_name,
       m.status, d.bank_name, d.ifsc, d.account_number_encrypted,
       d.aadhaar_encrypted, d.pan_encrypted, d.gstin, d.payin_enabled,
-      d.payout_enabled, d.payout_gateway_account_id, d.payin_commission, d.payout_commission,
+      d.payout_enabled, d.payin_gateway_account_id, d.payout_gateway_account_id,
+      d.payin_commission, d.payout_commission,
+      (SELECT GROUP_CONCAT(a.gateway_account_id ORDER BY a.position SEPARATOR ',')
+       FROM merchant_gateway_assignments a
+       WHERE a.merchant_id=d.merchant_id AND a.direction='payin')
+        AS payin_gateway_account_ids,
+      (SELECT GROUP_CONCAT(a.gateway_account_id ORDER BY a.position SEPARATOR ',')
+       FROM merchant_gateway_assignments a
+       WHERE a.merchant_id=d.merchant_id AND a.direction='payout')
+        AS payout_gateway_account_ids,
       d.payin_daily_limit, d.payin_min_amount, d.payin_max_amount,
       d.payout_daily_limit, d.payout_min_amount, d.payout_max_amount,
       d.merchant_token_encrypted,
@@ -230,38 +256,45 @@ exports.getWebhookConfigsById = async (merchantId) => {
   return rows[0];
 };
 
-exports.getPayinGatewayAssignmentByCode = async (merchantCode) => {
+async function getGatewayAssignmentsByCode(merchantCode, direction) {
   const [rows] = await db.query(
-    `SELECT d.merchant_code, d.payin_gateway_account_id,
-        g.provider_name, g.gateway_code, g.direction, g.payment_methods, g.status
+    `SELECT d.merchant_id, d.merchant_code, a.gateway_account_id,
+        g.provider_name, g.gateway_code, g.direction, g.payment_methods, g.status,
+        a.position
      FROM merchant_details d
-     LEFT JOIN payment_gateway_accounts g
-       ON g.id=d.payin_gateway_account_id
-     WHERE d.merchant_code=?`,
-    [merchantCode]
+     LEFT JOIN merchant_gateway_assignments a
+       ON a.merchant_id=d.merchant_id AND a.direction=?
+     LEFT JOIN payment_gateway_accounts g ON g.id=a.gateway_account_id
+     WHERE d.merchant_code=?
+     ORDER BY a.position, a.gateway_account_id`,
+    [direction, merchantCode]
   );
-  return rows[0];
-};
+  if (!rows.length) return null;
+  return {
+    merchant_id: rows[0].merchant_id,
+    merchant_code: rows[0].merchant_code,
+    gateways: rows.filter(row => row.gateway_account_id !== null)
+  };
+}
 
-exports.getPayoutGatewayAssignmentByCode = async (merchantCode) => {
-  const [rows] = await db.query(
-    `SELECT d.merchant_code, d.payout_gateway_account_id,
-        g.provider_name, g.gateway_code, g.direction, g.payment_methods, g.status
-     FROM merchant_details d
-     LEFT JOIN payment_gateway_accounts g
-       ON g.id=d.payout_gateway_account_id
-     WHERE d.merchant_code=?`,
-    [merchantCode]
-  );
-  return rows[0];
-};
+exports.getPayinGatewayAssignmentByCode = (merchantCode) =>
+  getGatewayAssignmentsByCode(merchantCode, 'payin');
 
-exports.assignPayinGatewayByCode = async (merchantCode, gatewayAccountId, adminId) => {
+exports.getPayoutGatewayAssignmentByCode = (merchantCode) =>
+  getGatewayAssignmentsByCode(merchantCode, 'payout');
+
+async function assignGatewayAccountsByCode(merchantCode, gatewayAccountIds, adminId, direction) {
+  const assignmentTable = direction === 'payin'
+    ? 'merchant_payin_gateway_assignment_logs'
+    : 'merchant_payout_gateway_assignment_logs';
+  const legacyColumn = direction === 'payin'
+    ? 'payin_gateway_account_id'
+    : 'payout_gateway_account_id';
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     const [rows] = await connection.query(
-      `SELECT merchant_id, merchant_code, payin_gateway_account_id
+      `SELECT merchant_id, merchant_code
        FROM merchant_details
        WHERE merchant_code=?
        FOR UPDATE`,
@@ -273,37 +306,151 @@ exports.assignPayinGatewayByCode = async (merchantCode, gatewayAccountId, adminI
     }
 
     const current = rows[0];
+    const [existingAssignments] = await connection.query(
+      `SELECT gateway_account_id
+       FROM merchant_gateway_assignments
+       WHERE merchant_id=? AND direction=?
+       ORDER BY position, gateway_account_id
+       FOR UPDATE`,
+      [current.merchant_id, direction]
+    );
+    const previousIds = existingAssignments.map(row => Number(row.gateway_account_id));
+    await connection.query(
+      `DELETE FROM merchant_gateway_assignments
+       WHERE merchant_id=? AND direction=?`,
+      [current.merchant_id, direction]
+    );
+    for (let index = 0; index < gatewayAccountIds.length; index += 1) {
+      await connection.query(
+        `INSERT INTO merchant_gateway_assignments (
+          merchant_id, merchant_code, direction, gateway_account_id, position
+        ) VALUES (?, ?, ?, ?, ?)`,
+        [
+          current.merchant_id,
+          current.merchant_code,
+          direction,
+          gatewayAccountIds[index],
+          index
+        ]
+      );
+    }
     await connection.query(
       `UPDATE merchant_details
-       SET payin_gateway_account_id=?, updated_at=CURRENT_TIMESTAMP
+       SET ${legacyColumn}=?, updated_at=CURRENT_TIMESTAMP
        WHERE merchant_id=?`,
-      [gatewayAccountId, current.merchant_id]
+      [gatewayAccountIds.length ? gatewayAccountIds[0] : null, current.merchant_id]
     );
-    await connection.query(
-      `INSERT INTO merchant_payin_gateway_assignment_logs (
-        merchant_id, merchant_code, previous_gateway_account_id,
-        gateway_account_id, admin_id
-      ) VALUES (?, ?, ?, ?, ?)`,
-      [
-        current.merchant_id,
-        current.merchant_code,
-        current.payin_gateway_account_id,
-        gatewayAccountId,
-        adminId
-      ]
-    );
+    const changedLength = Math.max(previousIds.length, gatewayAccountIds.length);
+    for (let index = 0; index < changedLength; index += 1) {
+      const previousId = previousIds[index] === undefined ? null : previousIds[index];
+      const gatewayId = gatewayAccountIds[index] === undefined ? null : gatewayAccountIds[index];
+      if (previousId === gatewayId) continue;
+      await connection.query(
+        `INSERT INTO ${assignmentTable} (
+          merchant_id, merchant_code, previous_gateway_account_id,
+          gateway_account_id, admin_id
+        ) VALUES (?, ?, ?, ?, ?)`,
+        [current.merchant_id, current.merchant_code, previousId, gatewayId, adminId]
+      );
+    }
     await connection.commit();
     return true;
   } catch (error) {
     try {
       await connection.rollback();
     } catch (rollbackError) {
-      console.error('Failed to roll back payin gateway assignment:', rollbackError.message);
+      console.error(`Failed to roll back ${direction} gateway assignment:`, rollbackError.message);
     }
     throw error;
   } finally {
     connection.release();
   }
+}
+
+exports.assignPayinGatewayByCode = (merchantCode, gatewayAccountIds, adminId) =>
+  assignGatewayAccountsByCode(merchantCode, gatewayAccountIds, adminId, 'payin');
+
+exports.assignPayoutGatewayByCode = (merchantCode, gatewayAccountIds, adminId) =>
+  assignGatewayAccountsByCode(merchantCode, gatewayAccountIds, adminId, 'payout');
+
+exports.getNextMerchantGatewayByCode = async (merchantCode, direction, gatewayCode) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [merchants] = await connection.query(
+      `SELECT merchant_id
+       FROM merchant_details
+       WHERE merchant_code=?
+       FOR UPDATE`,
+      [merchantCode]
+    );
+    if (!merchants.length) {
+      await connection.rollback();
+      return null;
+    }
+    const merchantId = merchants[0].merchant_id;
+    const values = [merchantId, direction, direction, 'both'];
+    let gatewayCodeCondition = '';
+    if (gatewayCode) {
+      gatewayCodeCondition = ' AND g.gateway_code=?';
+      values.push(gatewayCode);
+    }
+    const [gateways] = await connection.query(
+      `SELECT a.gateway_account_id, g.provider_name, g.gateway_code,
+          g.direction, g.payment_methods, g.status
+       FROM merchant_gateway_assignments a
+       JOIN payment_gateway_accounts g ON g.id=a.gateway_account_id
+       WHERE a.merchant_id=? AND a.direction=?
+         AND g.status='enabled' AND g.direction IN (?, ?)${gatewayCodeCondition}
+       ORDER BY a.position, a.gateway_account_id`,
+      values
+    );
+    if (!gateways.length) {
+      await connection.commit();
+      return null;
+    }
+    const [states] = await connection.query(
+      `SELECT last_gateway_account_id
+       FROM merchant_gateway_routing_state
+       WHERE merchant_id=? AND direction=?
+       FOR UPDATE`,
+      [merchantId, direction]
+    );
+    const lastId = states.length && states[0].last_gateway_account_id !== null
+      ? Number(states[0].last_gateway_account_id)
+      : null;
+    const lastIndex = gateways.findIndex(
+      gateway => Number(gateway.gateway_account_id) === lastId
+    );
+    const selected = gateways[(lastIndex + 1) % gateways.length];
+    await connection.query(
+      `INSERT INTO merchant_gateway_routing_state (
+        merchant_id, direction, last_gateway_account_id
+      ) VALUES (?, ?, ?)
+      ON DUPLICATE KEY UPDATE last_gateway_account_id=VALUES(last_gateway_account_id)`,
+      [merchantId, direction, selected.gateway_account_id]
+    );
+    await connection.commit();
+    return selected;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back merchant gateway selection:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
+exports.getNextMerchantGatewayById = async (merchantId, direction, gatewayCode) => {
+  const [rows] = await db.query(
+    'SELECT merchant_code FROM merchant_details WHERE merchant_id=?',
+    [merchantId]
+  );
+  if (!rows.length) return null;
+  return exports.getNextMerchantGatewayByCode(rows[0].merchant_code, direction, gatewayCode);
 };
 
 exports.listPayinGatewayAssignmentLogs = async (merchantCode, { limit, offset }) => {

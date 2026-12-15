@@ -4,6 +4,12 @@ exports.list = async (req, res, next) => {
   try {
     res.json(await service.list(req.query));
   } catch (error) {
+    console.error('[Gateway API] Failed to list gateway accounts:', {
+      code: error.code || 'INTERNAL_ERROR',
+      status: error.status || 500,
+      message: error.message,
+      stack: error.stack
+    });
     next(error);
   }
 };

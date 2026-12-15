@@ -114,7 +114,8 @@ exports.create = async (merchantId, data, requestContext) => {
 
   const gatewayAccount = gatewayAccountId
     ? await gatewayService.getPayinIntegrationAccount(gatewayAccountId)
-    : null;
+    : await gatewayService.getNextMerchantPayinIntegrationAccount(merchantId);
+  if (!gatewayAccountId && gatewayAccount) gatewayAccountId = gatewayAccount.id;
   if (data.currency !== undefined && typeof data.currency !== 'string') {
     fail('Currency must be a three-letter code');
   }

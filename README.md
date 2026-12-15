@@ -246,6 +246,9 @@ authentication and payin to be enabled. The request creates a pending
 transaction record. Selecting an enabled `TRUSTPAY24` gateway account also
 creates a payin with TrustPay24 and includes its response in `gatewayResponse`.
 Other gateway accounts continue to create local pending records only.
+When `gatewayAccountId` is omitted, the API selects the next enabled assigned
+payin gateway using round-robin order. Supplying an ID keeps explicit gateway
+selection for backward compatibility.
 
 ```http
 POST /api/payin/request
@@ -257,7 +260,6 @@ Content-Type: application/json
   "orderId": "ORDER-10001",
   "amount": 2500.00,
   "currency": "INR",
-  "gatewayAccountId": 1,
   "method": "UPI",
   "payer": { "name": "Asha Kumar", "phone": "9876543210" },
   "returnUrl": "https://shop.example/orders/10001",
@@ -383,15 +385,19 @@ Existing server-to-server callers may continue to send
 `description` remains optional. The token-authenticated request behavior
 remains unchanged.
 
-Admins can read or change a merchant's assignment with
+Admins can read or replace a merchant's payin gateway assignments with
 `GET /api/admin/merchants/:merchantId/payin-gateway` and
 `PATCH /api/admin/merchants/:merchantId/payin-gateway`. These routes require an
-admin JWT. `gatewayAccountId` must refer to an enabled TrustPay account
-configured for payin with UPI enabled; set it to `null` to remove the
-assignment. Assignments are stored in `merchant_details` and used by
-`POST /api/user-payin`. Each successful assign, change, or clear action is
-recorded with the previous and new account IDs, the acting admin, and the
-assignment date/time. Read the paginated history from
+admin JWT. Send `gatewayAccountIds` as an ordered array of up to 20 unique,
+enabled payin gateway IDs. A TrustPay24 gateway must also have UPI enabled.
+Send an empty array to clear all assignments. The legacy `gatewayAccountId`
+number or `null` is also accepted for single assignment or clearing.
+Assignments are stored per merchant and flow. Hosted user payins rotate across
+assigned TrustPay24 gateways; payin requests without `gatewayAccountId` rotate
+across all assigned enabled payin gateways. Requests that supply a gateway ID
+continue using that explicitly selected account.
+Each successful assignment change is recorded with previous and new gateway
+IDs, the acting admin, and the assignment date/time. Read the paginated history from
 `GET /api/admin/merchants/:merchantId/payin-gateway/logs`; it accepts `page`
 (default `1`) and `limit` (default `20`, maximum `100`). For example:
 
@@ -401,24 +407,51 @@ Authorization: Bearer <admin-token>
 Content-Type: application/json
 
 {
-  "gatewayAccountId": 1
+  "gatewayAccountIds": [1, 3]
 }
 ```
 
 Payout gateways are assigned independently from payin gateways using
 `GET /api/admin/merchants/:merchantId/payout-gateway` and
 `PATCH /api/admin/merchants/:merchantId/payout-gateway`. The assigned account
-must be enabled and configured for `payout` or `both`; send
-`{"gatewayAccountId": null}` to clear the assignment. Changes are recorded and
-can be read from `GET /api/admin/merchants/:merchantId/payout-gateway/logs`.
-Merchant detail responses also include `payoutGatewayAccountId`. Payout API
-requests use this assigned payout gateway ID, not the payin gateway assignment.
+IDs must refer to enabled accounts configured for `payout` or `both`. Send an
+ordered `gatewayAccountIds` array (up to 20 unique IDs); an empty array clears
+the assignment. The legacy `gatewayAccountId` number or `null` remains
+supported for one gateway or clearing. Dedicated payout API requests rotate
+through assigned enabled payout gateways in order; provider errors do not
+automatically retry a payment against another provider. Changes are recorded
+and can be read from
+`GET /api/admin/merchants/:merchantId/payout-gateway/logs`. Merchant detail
+responses include `payinGatewayAccountIds` and `payoutGatewayAccountIds` along
+with the legacy primary-ID fields.
+Apply the schema changes with `npm run migrate` before using gateway lists or
+assigning multiple gateways.
 
-The payin assignment endpoint returns the merchant and selected gateway details:
+The assignment endpoints return the full ordered gateway list and preserve
+`gateway` as an alias for the first item for older clients:
 
 ```json
 {
   "merchantId": "MRC_0123456789ABCDEF01234567",
+  "gatewayAccountIds": [1, 3],
+  "gateways": [
+    {
+      "id": 1,
+      "providerName": "TrustPay24",
+      "code": "TRUSTPAY24",
+      "direction": "payin",
+      "paymentMethods": ["UPI"],
+      "status": "enabled"
+    },
+    {
+      "id": 3,
+      "providerName": "Second payin provider",
+      "code": "SECOND_PROVIDER",
+      "direction": "payin",
+      "paymentMethods": [],
+      "status": "enabled"
+    }
+  ],
   "gateway": {
     "id": 1,
     "providerName": "TrustPay24",
@@ -430,8 +463,8 @@ The payin assignment endpoint returns the merchant and selected gateway details:
 }
 ```
 
-The payout assignment endpoint uses the same response shape, with the selected
-account's payout-capable direction (for example, `payout` or `both`).
+The payout assignment endpoint uses the same response shape, with each
+gateway's payout-capable direction (for example, `payout` or `both`).
 
 The log endpoint returns newest events first, with `assignedAt` shown in
 Asia/Kolkata time:
