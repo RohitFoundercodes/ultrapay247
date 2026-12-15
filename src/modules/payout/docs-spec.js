@@ -16,8 +16,12 @@ module.exports = {
         beneficiaryName: 'Asha Kumar',
         accountNumber: '123456789012',
         ifsc: 'HDFC0001234',
+        bankName: 'Example Bank',
+        customerEmail: 'recipient@example.com',
+        phone: '9876543210',
         payoutType: 'IMPS',
-        narration: 'Withdrawal'
+        narration: 'Withdrawal',
+        remark: 'Payout remark'
       },
       response: {
         id: 123,

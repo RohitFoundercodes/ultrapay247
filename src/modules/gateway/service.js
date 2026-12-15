@@ -7,6 +7,10 @@ const directions = new Set(['payin', 'payout', 'both']);
 const statuses = new Set(['enabled', 'disabled']);
 const maximumPageSize = 100;
 
+function usesEnvironmentCredentials(code) {
+  return code === 'TRUSTPAY24' || code === 'PAYOUTPANEL';
+}
+
 function invalid(message, status = 400) {
   const error = new Error(message);
   error.status = status;
@@ -304,10 +308,10 @@ exports.create = async (input) => {
   const chargePercent = input.chargePercent === undefined
     ? 0
     : normalizeChargePercent(input.chargePercent);
-  if (code === 'TRUSTPAY24' && input.credentials !== undefined) {
-    invalid('TrustPay24 credentials must be configured in the backend environment');
+  if (usesEnvironmentCredentials(code) && input.credentials !== undefined) {
+    invalid(`${code} credentials must be configured in the backend environment`);
   }
-  const credentials = code === 'TRUSTPAY24' ? {} : normalizeCredentials(input.credentials);
+  const credentials = usesEnvironmentCredentials(code) ? {} : normalizeCredentials(input.credentials);
   const status = input.status === undefined ? 'disabled' : input.status;
   if (!statuses.has(status)) invalid('Status must be enabled or disabled');
 
@@ -346,8 +350,8 @@ exports.update = async (idValue, input) => {
   const code = input.code === undefined
     ? (existingAccount ? existingAccount.gateway_code : undefined)
     : normalizeCode(input.code);
-  if (code === 'TRUSTPAY24' && input.credentials !== undefined) {
-    invalid('TrustPay24 credentials must be configured in the backend environment');
+  if (usesEnvironmentCredentials(code) && input.credentials !== undefined) {
+    invalid(`${code} credentials must be configured in the backend environment`);
   }
 
   const updates = {};
@@ -360,7 +364,7 @@ exports.update = async (idValue, input) => {
   if (input.chargePercent !== undefined) updates.chargePercent = normalizeChargePercent(input.chargePercent);
   if (input.credentials !== undefined) {
     updates.credentialsEncrypted = encrypt(JSON.stringify(normalizeCredentials(input.credentials)));
-  } else if (code === 'TRUSTPAY24' ||
+  } else if (usesEnvironmentCredentials(code) ||
       (input.code !== undefined && existingAccount.gateway_code !== code)) {
     updates.credentialsEncrypted = encrypt(JSON.stringify({}));
   }

@@ -82,9 +82,14 @@ Content-Type: application/json</code></pre>
   "beneficiaryName": "Asha Kumar",
   "accountNumber": "123456789012",
   "ifsc": "HDFC0001234",
+  "bankName": "Example Bank",
+  "customerEmail": "recipient@example.com",
+  "phone": "9876543210",
   "payoutType": "IMPS",
-  "narration": "Withdrawal"
+  "narration": "Withdrawal",
+  "remark": "Payout remark"
 }</code></pre>
+      <p class="note">For a PayoutPanel gateway, <code>bankName</code>, <code>customerEmail</code>, and <code>phone</code> are required. The account must be configured with gateway code <code>PAYOUTPANEL</code>; the backend keeps its API credentials in environment variables.</p>
       <h3>Response</h3>
       <pre><code>{
   "id": 123,

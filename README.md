@@ -109,9 +109,9 @@ Payin, payment, and payout endpoints accept a merchant JWT or the generated
 `X-Merchant-Id` and `X-Merchant-Token` headers. The separate hosted payin
 endpoint accepts only the merchant code and token headers. Payout requests
 require payout to be enabled for the merchant. Admin payout endpoints require an admin JWT.
-Payout creation records a pending request. When an enabled TrustPay24 payout
-gateway is selected, it also submits the payout to TrustPay24; other gateways
-remain local pending requests.
+Payout creation records a pending request. When an enabled TrustPay24 or
+PayoutPanel payout gateway is selected, it also submits the payout to that
+provider; other gateways remain local pending requests.
 Admin login returns an admin-role JWT and never includes the password hash in its response.
 Admin login accepts optional `deviceId` and `deviceName` values together and
 records successful and failed credential attempts with the request IP address
@@ -506,8 +506,38 @@ The backend generates a unique `WD-...` reference for each payout and returns it
 as both `reference` and `transactionId`. Do not send a `reference` in the
 request. The payout uses INR by default and includes the TrustPay24 response as
 `gatewayResponse`. A provider payout ID is saved as `paymentId` when returned.
-The payout remains pending until its status is updated; other gateway accounts
-continue to create local pending records only.
+The payout remains pending until its status is updated; gateways other than
+TrustPay24 and PayoutPanel continue to create local pending records only.
+
+PayoutPanel can also be selected by creating an enabled gateway account with
+code `PAYOUTPANEL` and direction `payout` (or `both`). Configure
+`PAYOUTPANEL_API_KEY` and `PAYOUTPANEL_SECRET_KEY` in the backend environment;
+these credentials are shared across PayoutPanel gateway accounts and cannot
+be stored on an account. Restart the backend after setting them. PayoutPanel
+requests must use INR and include `bankName`, `customerEmail`, and `phone` in
+addition to the beneficiary fields:
+
+```json
+{
+  "amount": 10000,
+  "gatewayAccountId": 2,
+  "beneficiaryName": "Rakesh Verma",
+  "bankName": "HDFC Bank",
+  "accountNumber": "50100123456789",
+  "ifsc": "HDFC0001234",
+  "customerEmail": "rakesh@gmail.com",
+  "phone": "9900001001",
+  "orderId": "ORD001",
+  "remark": "Salary Payment"
+}
+```
+
+The backend sends these details to
+`https://root.payoutpanel.com/api/payout/create`, using the generated payout
+reference as `order_id` when `orderId` is omitted. The provider response is
+returned as `gatewayResponse`; provider credentials and any echoed full bank
+account number are removed from that response. The payout remains pending
+until its status is updated.
 
 Both list APIs support `search`, `provider`, `status`, `settlement`, `from`,
 `to`, `page`, and `limit`. Dates use `YYYY-MM-DD`; `limit` defaults to 20 and
@@ -1290,17 +1320,18 @@ responses return the full credentials to the authenticated admin. Keep
 administrator access restricted and protect these responses. New accounts
 default to `disabled`. TrustPay24 payin and payout requests use the shared
 `TRUSTPAY24_API_KEY` and `TRUSTPAY24_API_SECRET` backend environment variables;
-other gateway accounts currently remain settings-only.
+PayoutPanel payout requests use `PAYOUTPANEL_API_KEY` and
+`PAYOUTPANEL_SECRET_KEY`; other gateway accounts currently remain settings-only.
 
 ## Payout transactions
 
 Merchants can submit payout requests with `POST /api/payouts`. The merchant
 must have payouts enabled. Requests are created with `pending` status. Selecting
-an enabled TrustPay24 payout gateway submits the request to TrustPay24; other
-gateway accounts create a local pending request for manual processing. Provider
-maintenance responses are returned as HTTP `503` and include the provider
-response in `gateway_response` and its `Retry-After` value in the HTTP response
-header when supplied.
+an enabled TrustPay24 or PayoutPanel payout gateway submits the request to that
+provider; other gateway accounts create a local pending request for manual
+processing. Provider maintenance responses are returned as HTTP `503` and
+include the provider response in `gateway_response` and its `Retry-After` value
+in the HTTP response header when supplied.
 Requests may include `payoutType` (`IMPS`, `UPI`, or `SELF`) for dashboard
 totals. It remains optional for backward compatibility; requests without a
 type and existing payouts appear as uncategorized in the dashboard.

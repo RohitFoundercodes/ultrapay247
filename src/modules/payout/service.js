@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const repository = require('./repository');
 const gatewayService = require('../gateway/service');
 const createTrustpay24 = require('../gateway/trustpay24');
+const createPayoutPanel = require('../gateway/payoutpanel');
 const { encrypt } = require('../../utils/encryption');
 const { toKolkataIso } = require('../../utils/time');
 
@@ -211,7 +212,8 @@ function normalizeCreate(input) {
   const allowedFields = new Set([
     'orderId', 'gatewayAccountId', 'providerName', 'payoutType',
     'beneficiaryName', 'accountNumber', 'ifsc', 'amount', 'currency',
-    'paymentId', 'customerEmail', 'description', 'narration'
+    'paymentId', 'customerEmail', 'description', 'narration',
+    'bankName', 'phone', 'remark'
   ]);
   for (const field of Object.keys(input)) {
     if (!allowedFields.has(field)) invalid(`Field ${field} is not supported`);
@@ -252,9 +254,13 @@ function normalizeCreate(input) {
   const customerEmail = optionalString(input, 'customerEmail', 150);
   const description = optionalString(input, 'description', 255);
   const narration = optionalString(input, 'narration', 255);
+  const bankName = optionalString(input, 'bankName', 150);
+  const phone = optionalString(input, 'phone', 20);
+  const remark = optionalString(input, 'remark', 255);
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
     invalid('Customer email is invalid');
   }
+  if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) invalid('Phone number is invalid');
 
   return {
     reference, orderId, gatewayAccountId, providerName, payoutType, beneficiaryName,
@@ -262,7 +268,7 @@ function normalizeCreate(input) {
     accountNumberEncrypted: encrypt(accountNumber),
     accountNumberLast4: accountNumber.slice(-4),
     ifsc, amount: Math.round(amount * 100) / 100, currency, paymentId,
-    customerEmail, description, narration
+    customerEmail, description, narration, bankName, phone, remark
   };
 }
 
@@ -284,6 +290,34 @@ exports.create = async (merchantId, input) => {
             ifsc: data.ifsc
           },
           narration: data.narration || data.description || data.reference
+        });
+      } catch (error) {
+        if (error.isGatewayError) throw payoutGatewayError(error);
+        throw error;
+      }
+      if (!data.paymentId) {
+        const remoteId = gatewayResponse.paymentId || gatewayResponse.id;
+        if (typeof remoteId === 'string' || typeof remoteId === 'number') {
+          data.paymentId = String(remoteId);
+        }
+      }
+    } else if (gatewayAccount.code === 'PAYOUTPANEL') {
+      if (data.currency !== 'INR') invalid('PayoutPanel payouts must use INR');
+      if (!data.bankName) invalid('Bank name is required for PayoutPanel payouts');
+      if (!data.customerEmail) invalid('Customer email is required for PayoutPanel payouts');
+      if (!data.phone) invalid('Phone number is required for PayoutPanel payouts');
+      await repository.validateLimits(merchantId, data.amount, data.currency);
+      try {
+        gatewayResponse = await createPayoutPanel({
+          bene_name: data.beneficiaryName,
+          ifsc: data.ifsc,
+          bank_name: data.bankName,
+          account_number: data.beneficiaryAccountNumber,
+          amount: data.amount,
+          order_id: data.orderId || data.reference,
+          email: data.customerEmail,
+          phone: data.phone,
+          remark: data.remark || data.narration || data.description || data.reference
         });
       } catch (error) {
         if (error.isGatewayError) throw payoutGatewayError(error);
