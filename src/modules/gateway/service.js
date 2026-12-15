@@ -121,14 +121,20 @@ function decodeCredentials(value) {
   }
 }
 
-function presentListAccount(row) {
-  let credentials;
+function credentialsForPresentation(row) {
   try {
-    credentials = decodeCredentials(row.credentials_encrypted);
+    return { credentials: decodeCredentials(row.credentials_encrypted), invalid: false };
   } catch (error) {
-    error.message = `Gateway account ${row.id} credentials could not be decoded: ${error.message}`;
-    throw error;
+    console.error(`[Gateway API] Credentials could not be decoded for account ${row.id}:`, {
+      message: error.message,
+      code: error.code || null
+    });
+    return { credentials: null, invalid: true };
   }
+}
+
+function presentListAccount(row, credentialState = credentialsForPresentation(row)) {
+  const credentials = credentialState.credentials;
   return {
     id: row.id,
     providerName: row.provider_name,
@@ -137,17 +143,19 @@ function presentListAccount(row) {
     paymentMethods: parsePaymentMethods(row.payment_methods),
     chargePercent: Number(row.charge_percent),
     status: row.status,
-    credentialsConfigured: Object.keys(credentials).length > 0,
-    credentialKeys: Object.keys(credentials),
+    credentialsConfigured: credentials === null ? null : Object.keys(credentials).length > 0,
+    credentialKeys: credentials === null ? [] : Object.keys(credentials),
+    ...(credentialState.invalid ? { credentialsInvalid: true } : {}),
     createdAt: toKolkataIso(row.created_at),
     updatedAt: toKolkataIso(row.updated_at)
   };
 }
 
 function presentDetails(row) {
+  const credentialState = credentialsForPresentation(row);
   return {
-    ...presentListAccount(row),
-    credentials: decodeCredentials(row.credentials_encrypted)
+    ...presentListAccount(row, credentialState),
+    credentials: credentialState.credentials
   };
 }
 
@@ -189,7 +197,7 @@ function presentFlowList(result, filters) {
   return {
     total: result.total,
     active: result.active,
-    gateways: result.rows.map(presentListAccount),
+    gateways: result.rows.map(row => presentListAccount(row)),
     pagination: {
       page: filters.page,
       limit: filters.limit,

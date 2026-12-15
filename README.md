@@ -1371,8 +1371,9 @@ default to `disabled`. TrustPay24 payin and payout requests use the shared
 PayoutPanel payout requests use `PAYOUTPANEL_API_KEY` and
 `PAYOUTPANEL_SECRET_KEY`; other gateway accounts currently remain settings-only.
 Run `npm run migrate` during deployment; it re-encrypts valid legacy JSON
-gateway credentials and reports the gateway ID if a stored value cannot be
-recovered.
+gateway credentials. Unrecoverable values are preserved and logged with the
+gateway ID for admin repair; the gateway list marks those accounts with
+`credentialsInvalid: true`.
 
 ## Payout transactions
 

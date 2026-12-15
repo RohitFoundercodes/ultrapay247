@@ -3,7 +3,7 @@ const { encrypt, decrypt } = require('../../src/utils/encryption');
 module.exports = {
   up: async (db) => {
     const [rows] = await db.query(
-      'SELECT id, credentials_encrypted FROM payment_gateway_accounts'
+      'SELECT id, gateway_code, credentials_encrypted FROM payment_gateway_accounts'
     );
 
     for (const row of rows) {
@@ -15,27 +15,35 @@ module.exports = {
         try {
           credentials = JSON.parse(decrypt(value));
         } catch (error) {
-          throw new Error(
-            `Gateway account ${row.id} credentials could not be decoded: ${error.message}`
+          console.error(
+            `[Gateway credential migration] Account ${row.id} could not be decoded; preserving stored data. Confirm MERCHANT_DATA_KEY or reconfigure its credentials.`
           );
+          continue;
         }
         if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) {
-          throw new Error(
-            `Gateway account ${row.id} credentials must be a key/value object`
+          console.error(
+            `[Gateway credential migration] Account ${row.id} contains invalid credentials; preserving stored data for admin repair.`
           );
+          continue;
         }
       } else {
         try {
           credentials = JSON.parse(value);
         } catch (error) {
-          throw new Error(
-            `Gateway account ${row.id} credentials are neither encrypted nor valid JSON`
-          );
+          if (['TRUSTPAY24', 'PAYOUTPANEL'].includes(row.gateway_code)) {
+            credentials = {};
+          } else {
+            console.error(
+              `[Gateway credential migration] Account ${row.id} has unrecoverable credentials; preserving stored data for admin repair.`
+            );
+            continue;
+          }
         }
         if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) {
-          throw new Error(
-            `Gateway account ${row.id} credentials must be a key/value object`
+          console.error(
+            `[Gateway credential migration] Account ${row.id} contains invalid credentials; preserving stored data for admin repair.`
           );
+          continue;
         }
         await db.query(
           `UPDATE payment_gateway_accounts
