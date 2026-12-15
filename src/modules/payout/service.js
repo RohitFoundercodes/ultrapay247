@@ -17,10 +17,16 @@ function invalid(message, status = 400) {
   throw error;
 }
 
-function payoutGatewayError(error) {
+function payoutGatewayError(error, provider) {
   const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
     ? error.status
     : 502;
+  console.error(`[${provider} payout] Request failed:`, {
+    status,
+    code: error.code || null,
+    message: error.message,
+    providerMessage: error.providerMessage || null
+  });
   const normalized = new Error(status === 503
     ? 'Payout service is temporarily unavailable'
     : 'Payout request could not be processed');
@@ -292,7 +298,7 @@ exports.create = async (merchantId, input) => {
           narration: data.narration || data.description || data.reference
         });
       } catch (error) {
-        if (error.isGatewayError) throw payoutGatewayError(error);
+        if (error.isGatewayError) throw payoutGatewayError(error, 'TrustPay24');
         throw error;
       }
       if (!data.paymentId) {
@@ -320,7 +326,7 @@ exports.create = async (merchantId, input) => {
           remark: data.remark || data.narration || data.description || data.reference
         });
       } catch (error) {
-        if (error.isGatewayError) throw payoutGatewayError(error);
+        if (error.isGatewayError) throw payoutGatewayError(error, 'PayoutPanel');
         throw error;
       }
       if (!data.paymentId) {

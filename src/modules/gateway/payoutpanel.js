@@ -4,12 +4,13 @@ const endpoint = new URL('https://root.payoutpanel.com/api/payout/create');
 const maximumResponseBytes = 1024 * 1024;
 const timeoutMilliseconds = 15000;
 
-function providerError(message, status = 502, gatewayResponse, retryAfter) {
+function providerError(message, status = 502, gatewayResponse, retryAfter, providerMessage) {
   const error = new Error(message);
   error.status = status;
   error.isGatewayError = true;
   if (gatewayResponse !== undefined) error.gatewayResponse = gatewayResponse;
   if (retryAfter !== undefined) error.retryAfter = retryAfter;
+  if (providerMessage !== undefined) error.providerMessage = providerMessage;
   return error;
 }
 
@@ -28,6 +29,17 @@ function credentialsFromEnvironment() {
 function clientErrorStatus(providerStatus) {
   return providerStatus === 503 ||
     (providerStatus >= 400 && providerStatus < 500) ? providerStatus : 502;
+}
+
+function providerMessageFrom(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  for (const key of ['message', 'error', 'detail', 'title', 'description']) {
+    const message = value[key];
+    if (typeof message === 'string' && message.trim()) {
+      return message.replace(/[\r\n\t]/g, ' ').slice(0, 200);
+    }
+  }
+  return null;
 }
 
 function sanitizeResponse(value, sensitiveValues) {
@@ -121,7 +133,8 @@ function submit(payload) {
             `PayoutPanel rejected the payout request (HTTP ${providerStatus})`,
             clientErrorStatus(providerStatus),
             sanitizeResponse(result, sensitiveValues),
-            retryAfter
+            retryAfter,
+            providerMessageFrom(sanitizeResponse(result, sensitiveValues))
           ));
           return;
         }
