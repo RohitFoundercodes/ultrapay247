@@ -122,7 +122,13 @@ function decodeCredentials(value) {
 }
 
 function presentListAccount(row) {
-  const credentials = decodeCredentials(row.credentials_encrypted);
+  let credentials;
+  try {
+    credentials = decodeCredentials(row.credentials_encrypted);
+  } catch (error) {
+    error.message = `Gateway account ${row.id} credentials could not be decoded: ${error.message}`;
+    throw error;
+  }
   return {
     id: row.id,
     providerName: row.provider_name,
