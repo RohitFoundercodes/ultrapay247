@@ -184,6 +184,10 @@ function present(row) {
     status: row.status,
     payinEnabled: Boolean(row.payin_enabled),
     payoutEnabled: Boolean(row.payout_enabled),
+    payoutGatewayAccountId: row.payout_gateway_account_id === null ||
+      row.payout_gateway_account_id === undefined
+      ? null
+      : Number(row.payout_gateway_account_id),
     payinCommission: Number(row.payin_commission),
     payoutCommission: Number(row.payout_commission),
     payinDailyLimit: nullableAmount(row.payin_daily_limit),
@@ -735,6 +739,64 @@ exports.assignPayinGateway = async (merchantCode, input, adminId) => {
   return exports.getPayinGatewayAssignment(merchantCode);
 };
 
+function presentPayoutGatewayAssignment(row) {
+  const gatewayId = row.payout_gateway_account_id === null
+    ? null
+    : Number(row.payout_gateway_account_id);
+  return {
+    merchantId: row.merchant_code,
+    gateway: gatewayId === null ? null : {
+      id: gatewayId,
+      providerName: row.provider_name,
+      code: row.gateway_code,
+      direction: row.direction,
+      paymentMethods: row.payment_methods
+        ? (Array.isArray(row.payment_methods) ? row.payment_methods : JSON.parse(row.payment_methods))
+        : [],
+      status: row.status
+    }
+  };
+}
+
+exports.getPayoutGatewayAssignment = async (merchantCode) => {
+  const row = await repository.getPayoutGatewayAssignmentByCode(merchantCode);
+  if (!row) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  return presentPayoutGatewayAssignment(row);
+};
+
+exports.assignPayoutGateway = async (merchantCode, input, adminId) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      !Object.prototype.hasOwnProperty.call(input, 'gatewayAccountId')) {
+    invalid('A gatewayAccountId field is required');
+  }
+  for (const field of Object.keys(input)) {
+    if (field !== 'gatewayAccountId') invalid(`Field ${field} cannot be updated`);
+  }
+
+  let gatewayAccountId = null;
+  if (input.gatewayAccountId !== null) {
+    const value = input.gatewayAccountId;
+    if ((typeof value !== 'number' && typeof value !== 'string') ||
+        !/^[1-9][0-9]*$/.test(String(value)) ||
+        !Number.isSafeInteger(Number(value))) {
+      invalid('Gateway account ID must be a positive integer or null');
+    }
+    gatewayAccountId = Number(value);
+    await gatewayService.getPayoutIntegrationAccount(gatewayAccountId);
+  }
+
+  if (!(await repository.assignPayoutGatewayByCode(merchantCode, gatewayAccountId, adminId))) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  return exports.getPayoutGatewayAssignment(merchantCode);
+};
+
 exports.getPayinGatewayAssignmentLogs = async (merchantCode, query) => {
   if (!query || typeof query !== 'object' || Array.isArray(query)) {
     invalid('Gateway assignment log filters must be query parameters');
@@ -751,6 +813,51 @@ exports.getPayinGatewayAssignmentLogs = async (merchantCode, query) => {
     throw error;
   }
   const result = await repository.listPayinGatewayAssignmentLogs(merchantCode, {
+    limit,
+    offset
+  });
+  const totalPages = Math.ceil(result.total / limit);
+  return {
+    logs: result.rows.map(row => ({
+      id: row.id,
+      merchantId: row.merchant_code,
+      previousGatewayAccountId: row.previous_gateway_account_id === null
+        ? null
+        : Number(row.previous_gateway_account_id),
+      gatewayAccountId: row.gateway_account_id === null
+        ? null
+        : Number(row.gateway_account_id),
+      adminId: row.admin_id === null ? null : Number(row.admin_id),
+      adminName: row.admin_name,
+      assignedAt: toKolkataIso(row.assigned_at)
+    })),
+    pagination: {
+      page,
+      limit,
+      total: result.total,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1 && result.total > 0
+    }
+  };
+};
+
+exports.getPayoutGatewayAssignmentLogs = async (merchantCode, query) => {
+  if (!query || typeof query !== 'object' || Array.isArray(query)) {
+    invalid('Gateway assignment log filters must be query parameters');
+  }
+  const page = paginationNumber(queryString(query, 'page'), 'Page', 1, Number.MAX_SAFE_INTEGER);
+  const limit = paginationNumber(queryString(query, 'limit'), 'Limit', 20, 100);
+  const offset = (page - 1) * limit;
+  if (!Number.isSafeInteger(offset)) invalid('Page is too large');
+
+  const merchant = await repository.getPayoutGatewayAssignmentByCode(merchantCode);
+  if (!merchant) {
+    const error = new Error('Merchant not found');
+    error.status = 404;
+    throw error;
+  }
+  const result = await repository.listPayoutGatewayAssignmentLogs(merchantCode, {
     limit,
     offset
   });

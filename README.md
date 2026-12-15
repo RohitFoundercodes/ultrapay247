@@ -29,6 +29,9 @@ UltraPay is a payment gateway API built with Express and MySQL.
 - `GET /api/admin/merchants/:merchantId/payin-gateway`
 - `PATCH /api/admin/merchants/:merchantId/payin-gateway`
 - `GET /api/admin/merchants/:merchantId/payin-gateway/logs`
+- `GET /api/admin/merchants/:merchantId/payout-gateway`
+- `PATCH /api/admin/merchants/:merchantId/payout-gateway`
+- `GET /api/admin/merchants/:merchantId/payout-gateway/logs`
 - `PATCH /api/admin/merchants/:merchantId/status`
 - `POST /api/admin/merchants/:merchantId/token/reset`
 - `GET /api/admin/merchants/:merchantId/payout-api-key`
@@ -402,7 +405,16 @@ Content-Type: application/json
 }
 ```
 
-The assignment endpoint returns the merchant and selected gateway details:
+Payout gateways are assigned independently from payin gateways using
+`GET /api/admin/merchants/:merchantId/payout-gateway` and
+`PATCH /api/admin/merchants/:merchantId/payout-gateway`. The assigned account
+must be enabled and configured for `payout` or `both`; send
+`{"gatewayAccountId": null}` to clear the assignment. Changes are recorded and
+can be read from `GET /api/admin/merchants/:merchantId/payout-gateway/logs`.
+Merchant detail responses also include `payoutGatewayAccountId`. Payout API
+requests use this assigned payout gateway ID, not the payin gateway assignment.
+
+The payin assignment endpoint returns the merchant and selected gateway details:
 
 ```json
 {
@@ -417,6 +429,9 @@ The assignment endpoint returns the merchant and selected gateway details:
   }
 }
 ```
+
+The payout assignment endpoint uses the same response shape, with the selected
+account's payout-capable direction (for example, `payout` or `both`).
 
 The log endpoint returns newest events first, with `assignedAt` shown in
 Asia/Kolkata time:

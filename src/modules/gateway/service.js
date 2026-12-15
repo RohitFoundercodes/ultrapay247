@@ -276,15 +276,15 @@ exports.getPayoutIntegrationAccount = async (idValue) => {
 };
 
 exports.getMerchantPayoutIntegrationAccountByCode = async (merchantCode) => {
-  const account = await merchantRepository.getPayinGatewayAssignmentByCode(merchantCode);
-  if (!account || !account.payin_gateway_account_id) {
+  const account = await merchantRepository.getPayoutGatewayAssignmentByCode(merchantCode);
+  if (!account || !account.payout_gateway_account_id) {
     invalid('No payout gateway is assigned to this merchant', 409);
   }
   if (account.status !== 'enabled' || !['payout', 'both'].includes(account.direction)) {
     invalid('The merchant assigned gateway is not enabled for payouts', 409);
   }
   return {
-    id: parseId(String(account.payin_gateway_account_id)),
+    id: parseId(String(account.payout_gateway_account_id)),
     code: account.gateway_code
   };
 };

@@ -69,9 +69,40 @@ exports.assignPayinGateway = async (req, res, next) => {
   }
 };
 
+exports.getPayoutGatewayAssignment = async (req, res, next) => {
+  try {
+    res.json(await service.getPayoutGatewayAssignment(req.params.merchantId));
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.assignPayoutGateway = async (req, res, next) => {
+  try {
+    res.json(await service.assignPayoutGateway(
+      req.params.merchantId,
+      req.body,
+      req.user.id
+    ));
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.getPayinGatewayAssignmentLogs = async (req, res, next) => {
   try {
     res.json(await service.getPayinGatewayAssignmentLogs(
+      req.params.merchantId,
+      req.query
+    ));
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getPayoutGatewayAssignmentLogs = async (req, res, next) => {
+  try {
+    res.json(await service.getPayoutGatewayAssignmentLogs(
       req.params.merchantId,
       req.query
     ));

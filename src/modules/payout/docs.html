@@ -74,7 +74,7 @@ Content-Type: application/json</code></pre>
 
     <section>
       <h2>POST /api/payouts/request</h2>
-      <p class="note">The payout gateway is taken from the merchant's assigned pay-in gateway. It must be enabled for payouts. Do not send <code>gatewayAccountId</code>; the backend generates the payout reference.</p>
+      <p class="note">The payout gateway is taken from the merchant's assigned payout gateway ID, managed in the merchant details section. It must be enabled for payouts. Do not send <code>gatewayAccountId</code>; the backend generates the payout reference.</p>
       <h3>Request payload</h3>
       <pre><code>{
   "amount": 2500.00,
